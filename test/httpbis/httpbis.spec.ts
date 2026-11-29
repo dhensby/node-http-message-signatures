@@ -327,6 +327,12 @@ describe('httpbis', () => {
                 })).to.deep.equal([
                     'something',
                 ]);
+                expect(httpbis.deriveComponent('@query-param', new Map([['name', 'param']]), {
+                    ...req,
+                    url: 'https://example.com/path?param=a!b\'c(d)e~f',
+                })).to.deep.equal([
+                    'a%21b%27c%28d%29e%7Ef',
+                ]);
                 // with URL objects
                 expect(httpbis.deriveComponent('@query-param', new Map([['name', 'baz']]), {
                     ...req,
