@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.1...v1.1.2) (2026-11-30)
+
+### Bug Fixes
+
+* **httpbis:** percent-encode !'()~ in [@query-param](https://github.com/query-param) values ([5a31587](https://github.com/dhensby/node-http-message-signatures/commit/5a31587f6af758ee998b66310b68c2b6f8eb2930))
+
 ## [1.1.1](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.0...v1.1.1) (2026-11-21)
 
 ### Bug Fixes
