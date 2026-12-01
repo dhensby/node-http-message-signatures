@@ -1696,6 +1696,106 @@ describe('httpbis', () => {
                     },
                 );
             });
+            describe('signatures with different algorithms', () => {
+                const twoSignatures = (): Request => ({
+                    ...request,
+                    headers: {
+                        ...request.headers,
+                        'Signature': 'siga=:AAAA:, sigb=:BBBB:',
+                        'Signature-Input': 'siga=("@method");created=1618884473;keyid="key-a";alg="ed25519", sigb=("@method");created=1618884473;keyid="key-b";alg="ml-dsa-65"',
+                    },
+                });
+                const keyAlgs: Record<string, string> = { 'key-a': 'ed25519', 'key-b': 'ml-dsa-65' };
+                const keys = (results: Record<string, boolean>) => async ({ keyid }: { keyid?: string }) => {
+                    if (!keyid || !(keyid in results)) {
+                        return null;
+                    }
+                    return { algs: [keyAlgs[keyid]], verify: stub().resolves(results[keyid]) };
+                };
+                it('requires a verified signature for every required algorithm', async () => {
+                    const keyLookup = keys({ 'key-a': true, 'key-b': true });
+                    expect(await httpbis.verifyMessage({ keyLookup, all: true, requiredAlgs: ['ed25519', 'ml-dsa-65'] }, twoSignatures())).to.equal(true);
+                    expect(await httpbis.verifyMessage({ keyLookup, requiredAlgs: ['ed25519'] }, twoSignatures())).to.equal(true);
+                });
+                it('throws when a required algorithm has no signature (eg: it was stripped)', async () => {
+                    const keyLookup = keys({ 'key-a': true, 'key-b': true });
+                    const stripped: Request = {
+                        ...request,
+                        headers: {
+                            ...request.headers,
+                            'Signature': 'siga=:AAAA:',
+                            'Signature-Input': 'siga=("@method");created=1618884473;keyid="key-a";alg="ed25519"',
+                        },
+                    };
+                    try {
+                        await httpbis.verifyMessage({ keyLookup, all: true, requiredAlgs: ['ed25519', 'ml-dsa-65'] }, stripped);
+                    } catch (e) {
+                        expect(e).to.be.instanceOf(UnacceptableSignatureError);
+                        expect(e).to.have.property('message').that.includes('ml-dsa-65');
+                        return;
+                    }
+                    expect.fail('Expected to throw');
+                });
+                it('does not count a signature that failed to verify towards a required algorithm', async () => {
+                    const keyLookup = keys({ 'key-a': true, 'key-b': false });
+                    try {
+                        await httpbis.verifyMessage({ keyLookup, requiredAlgs: ['ed25519', 'ml-dsa-65'] }, twoSignatures());
+                    } catch (e) {
+                        expect(e).to.be.instanceOf(UnacceptableSignatureError);
+                        return;
+                    }
+                    expect.fail('Expected to throw');
+                });
+                it('takes the algorithm from the key when the signature has no alg', async () => {
+                    const keyLookup = async () => ({ algs: ['ed25519'], verify: stub().resolves(true) });
+                    const noAlg: Request = {
+                        ...request,
+                        headers: { ...request.headers, 'Signature': 'siga=:AAAA:', 'Signature-Input': 'siga=("@method");created=1618884473;keyid="key-a"' },
+                    };
+                    expect(await httpbis.verifyMessage({ keyLookup, requiredAlgs: ['ed25519'] }, noAlg)).to.equal(true);
+                });
+                it('takes the algorithm from a verifier made by createVerifier', async () => {
+                    const verify = Object.assign(stub().resolves(true), { alg: 'ed25519' });
+                    const noAlg: Request = {
+                        ...request,
+                        headers: { ...request.headers, 'Signature': 'siga=:AAAA:', 'Signature-Input': 'siga=("@method");created=1618884473;keyid="key-a"' },
+                    };
+                    expect(await httpbis.verifyMessage({ keyLookup: async () => ({ verify }), requiredAlgs: ['ed25519'] }, noAlg)).to.equal(true);
+                });
+                it('does not trust the alg parameter alone for a required algorithm', async () => {
+                    // eg: a forged signature of a broken algorithm labelled as the other algorithm
+                    const keyLookup = async () => ({ verify: stub().resolves(true) });
+                    try {
+                        await httpbis.verifyMessage({ keyLookup, all: true, requiredAlgs: ['ed25519', 'ml-dsa-65'] }, twoSignatures());
+                    } catch (e) {
+                        expect(e).to.be.instanceOf(UnacceptableSignatureError);
+                        expect(e).to.have.property('message').that.includes('ed25519, ml-dsa-65');
+                        return;
+                    }
+                    expect.fail('Expected to throw');
+                });
+                it('does not count a key with several algorithms towards a required algorithm', async () => {
+                    const keyLookup = async () => ({ algs: ['ed25519', 'ml-dsa-65'], verify: stub().resolves(true) });
+                    try {
+                        await httpbis.verifyMessage({ keyLookup, all: true, requiredAlgs: ['ml-dsa-65'] }, twoSignatures());
+                    } catch (e) {
+                        expect(e).to.be.instanceOf(UnacceptableSignatureError);
+                        return;
+                    }
+                    expect.fail('Expected to throw');
+                });
+                it('throws if the alg parameter does not match the algorithm of the verifier', async () => {
+                    const verify = Object.assign(stub().resolves(true), { alg: 'ecdsa-p256-sha256' });
+                    try {
+                        await httpbis.verifyMessage({ keyLookup: async () => ({ verify }), all: true }, twoSignatures());
+                    } catch (e) {
+                        expect(e).to.be.instanceOf(UnsupportedAlgorithmError);
+                        expect(verify).to.have.callCount(0);
+                        return;
+                    }
+                    expect.fail('Expected to throw');
+                });
+            });
             it('returns null for requests without signatures', async () => {
                 const verifierStub = stub().resolves(true);
                 const keyLookup = stub().callsFake(async ({ keyid }) => keyid === 'test-key-rsa-pss' ? { verify: verifierStub } : null);

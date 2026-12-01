@@ -187,6 +187,16 @@ export interface VerifyConfig extends CommonConfig {
      * Default: false
      */
     all?: boolean;
+    /**
+     * Algorithms that each need at least one *successfully verified* signature (eg: `['ed25519', 'ml-dsa-65']`
+     * to require two signatures made with different algorithms). Verification throws if one is missing.
+     * A signature only counts when the key confirms its algorithm: the key's verifier was made by
+     * `createVerifier()` (and the signature's `alg` parameter, if any, matches it), or the key's `algs` has
+     * exactly one entry. The `alg` parameter alone is not trusted, as anyone can write it.
+     * Only `httpbis.verifyMessage()` uses this option.
+     * Default: []
+     */
+    requiredAlgs?: string[];
 }
 
 export function isRequest(obj: Request | Response): obj is Request {
