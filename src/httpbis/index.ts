@@ -26,6 +26,7 @@ import {
 } from '../types';
 import {
     MalformedSignatureError,
+    UnacceptableSignatureError,
     UnknownKeyError,
     UnsupportedAlgorithmError,
 } from '../errors';
@@ -388,6 +389,8 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         throw new Error('Incomplete signature headers');
     }
     const now = Math.floor(Date.now() / 1000);
+    // the algorithms of the signatures that verified, for `requiredAlgs`
+    const verifiedAlgs = new Set<string>();
     // check each signature on its own: a signature resolves to `true` or `false` once it has been
     // verified, resolves to `null` if it can't be checked (an unknown key, or an indeterminate
     // result from the verifier), or rejects if it isn't acceptable
@@ -420,8 +423,14 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         if (!key) {
             return null;
         }
-        if (input[1].has('alg') && key.algs?.includes(input[1].get('alg') as string) === false) {
+        const alg: string | undefined = input[1].get('alg');
+        if (alg !== undefined && key.algs?.includes(alg) === false) {
             throw new UnsupportedAlgorithmError('Unsupported key algorithm');
+        }
+        // RFC 9421 section 3.2 step 6.5: when the algorithm is resolved from more than one place it MUST be the same
+        const verifierAlg = (key.verify as unknown as { alg?: unknown }).alg;
+        if (alg !== undefined && !key.algs && typeof verifierAlg === 'string' && verifierAlg !== alg) {
+            throw new UnsupportedAlgorithmError('Signature alg does not match the key algorithm');
         }
         if (!isInnerList(input)) {
             throw new MalformedSignatureError('Malformed signature input');
@@ -448,12 +457,29 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         if (!(signature[0] instanceof ArrayBuffer)) {
             throw new MalformedSignatureError('Malformed signature');
         }
-        return key.verify(Buffer.from(base), Buffer.from(signature[0] as ArrayBuffer), signatureParams);
+        const result = await key.verify(Buffer.from(base), Buffer.from(signature[0] as ArrayBuffer), signatureParams);
+        // only an algorithm confirmed by the key counts for `requiredAlgs`, the alg parameter alone could
+        // claim a different algorithm than the one that verified the signature
+        let verifiedAlg: string | undefined;
+        if (typeof verifierAlg === 'string') {
+            verifiedAlg = alg === undefined || alg === verifierAlg ? verifierAlg : undefined;
+        } else if (key.algs?.length === 1) {
+            [verifiedAlg] = key.algs;
+        }
+        if (result === true && verifiedAlg !== undefined) {
+            verifiedAlgs.add(verifiedAlg);
+        }
+        return result;
     }));
     const results = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
     const verified = results.filter((result) => result === true).length;
     // with `all`, every signature must verify; otherwise one valid signature is enough
     if (config.all ? verified === outcomes.length : verified > 0) {
+        // eg: a signature made with a second algorithm could have been removed from the message
+        const missingAlgs = (config.requiredAlgs ?? []).filter((alg) => !verifiedAlgs.has(alg));
+        if (missingAlgs.length) {
+            throw new UnacceptableSignatureError(`Missing verified signature for required algorithms: ${missingAlgs.join(', ')}`);
+        }
         return true;
     }
     // the order of the signatures does not change the outcome: an error (the first in the header)
