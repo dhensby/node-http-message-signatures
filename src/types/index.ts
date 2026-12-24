@@ -167,6 +167,9 @@ export interface VerifyConfig extends CommonConfig {
     tolerance?: number;
     /**
      * Any parameters that *must* be in the signature (eg: require a created time)
+     *
+     * With `cavage.verifyMessage()`, `created` and `expires` must also be signed, ie: `(created)` and
+     * `(expires)` must be in the `headers` of the signature. Otherwise anyone could change them.
      * Default: []
      */
     requiredParams?: string[];
