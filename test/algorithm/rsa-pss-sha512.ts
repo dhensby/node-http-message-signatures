@@ -33,14 +33,19 @@ describe('rsa-pss-sha512', () => {
                     padding: RSA_PKCS1_PSS_PADDING,
                 }, arg));
             });
-            [2048, 3072, 4096].forEach((modulusLength) => {
+            // generating large keys can take longer than the test timeout, so these keys are fixed
+            [
+                { modulusLength: 2048, file: 'test-key-rsa.pem' },
+                { modulusLength: 3072, file: 'test-key-rsa-3072.pem' },
+                { modulusLength: 4096, file: 'test-key-rsa-4096.pem' },
+            ].forEach(({ modulusLength, file }) => {
                 it(`signs with a 64 byte salt using a ${modulusLength} bit key`, async () => {
-                    const { publicKey, privateKey } = await promisify(generateKeyPair)('rsa', { modulusLength });
+                    const key = (await promisify(readFile)(join(__dirname, '../etc', file))).toString();
                     const data = Buffer.from('some random data');
-                    const sig = await createSigner(privateKey, 'rsa-pss-sha512').sign(data);
+                    const sig = await createSigner(key, 'rsa-pss-sha512').sign(data);
                     // a verifier with a fixed salt length rejects a signature that has any other salt length
                     expect(verify('sha512', data, {
-                        key: publicKey,
+                        key,
                         padding: RSA_PKCS1_PSS_PADDING,
                         saltLength: 64,
                     }, sig)).to.equal(true);
