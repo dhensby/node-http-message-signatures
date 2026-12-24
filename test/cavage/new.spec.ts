@@ -1,5 +1,6 @@
 import * as cavage from '../../src/cavage';
-import { MalformedSignatureError, Request, Response, SigningKey } from '../../src';
+import { MalformedSignatureError, Request, Response, SigningKey, createSigner, createVerifier } from '../../src';
+import { generateKeyPairSync } from 'crypto';
 import { expect } from 'chai';
 import { describe } from 'mocha';
 import * as MockDate from 'mockdate';
@@ -651,6 +652,56 @@ describe('cavage', () => {
                     expect(keyLookup).to.have.callCount(0);
                     expect(verifierStub).to.have.callCount(0);
                 });
+            });
+        });
+        describe('unsigned created and expires', () => {
+            // now === 1664267652
+            beforeEach(() => {
+                MockDate.set(new Date('2022-09-27 08:34:12 GMT'));
+            });
+            afterEach(() => {
+                MockDate.reset();
+            });
+            const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+            const key = createSigner(privateKey, 'ed25519', 'test-key-a');
+            const keyLookup = async () => ({ verify: createVerifier(publicKey, 'ed25519') });
+            const request: Request = {
+                method: 'post',
+                url: 'https://example.com/foo',
+                headers: { Host: 'example.com' },
+            };
+            const replaceInSignature = (message: Request, from: RegExp, to: string): Request => ({
+                ...message,
+                headers: {
+                    ...message.headers,
+                    Signature: (message.headers.Signature as string).replace(from, to),
+                },
+            });
+            it('signs expires by default', async () => {
+                const signed = await cavage.signMessage({ key }, request);
+                expect(signed.headers.Signature).to.include('headers="(created) (expires)"');
+                expect(await cavage.verifyMessage({ keyLookup, requiredParams: ['created', 'expires'] }, signed)).to.equal(true);
+                // move the clock past the expiry
+                MockDate.set(new Date('2022-09-27 08:44:12 GMT'));
+                expect(await cavage.verifyMessage({ keyLookup }, signed)).to.equal(false);
+                expect(await cavage.verifyMessage({ keyLookup }, replaceInSignature(signed, /expires=\d+/, 'expires=9999999999'))).to.equal(false);
+                expect(await cavage.verifyMessage({ keyLookup }, replaceInSignature(signed, /expires=\d+,/, ''))).to.equal(false);
+            });
+            it('signs only created if there is no expires parameter', async () => {
+                const signed = await cavage.signMessage({ key, params: ['keyid', 'alg', 'created'] }, request);
+                expect(signed.headers.Signature).to.include('headers="(created)"');
+                expect(await cavage.verifyMessage({ keyLookup }, signed)).to.equal(true);
+            });
+            it('does not accept an unsigned expires as a required param', async () => {
+                const signed = await cavage.signMessage({ key, fields: ['@request-target', '@created', 'host'] }, request);
+                expect(await cavage.verifyMessage({ keyLookup }, signed)).to.equal(true);
+                const config = { keyLookup, requiredParams: ['created', 'expires'] };
+                expect(await cavage.verifyMessage(config, signed)).to.equal(false);
+                expect(await cavage.verifyMessage(config, replaceInSignature(signed, /expires=\d+/, 'expires=9999999999'))).to.equal(false);
+            });
+            it('does not accept an unsigned created as a required param', async () => {
+                const signed = await cavage.signMessage({ key, fields: ['@request-target', 'host'] }, request);
+                expect(await cavage.verifyMessage({ keyLookup, requiredParams: ['created'] }, signed)).to.equal(false);
             });
         });
         describe('expires', () => {

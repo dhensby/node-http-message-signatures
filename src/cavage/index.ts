@@ -174,7 +174,8 @@ export async function signMessage<T extends Request | Response = Request | Respo
     const signingParameters = createSigningParameters(config);
     // NB: In spec versions 11 & 12 (the last 2), if no set of fields to sign has been provided, the default should be (created)
     // other versions relied on the Date header - perhaps this should be configurable
-    const signatureBase = createSignatureBase(config.fields ?? ['@created'], message, signingParameters);
+    // (expires) is signed as well, otherwise anyone could change or remove it. It is left out if there is no expires parameter
+    const signatureBase = createSignatureBase(config.fields ?? ['@created', '@expires'], message, signingParameters);
     const base = formatSignatureBase(signatureBase);
     // call sign
     const signature = await config.key.sign(Buffer.from(base));
@@ -253,8 +254,13 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         checkSignature(config, {
             // required params are the Signature header parameters, which use the cavage names (eg: `alg` is `algorithm`).
             // Names must match exactly, because the checks read them by their exact name: `Expires` is not `expires`
+            // Unlike httpbis, the parameters are not signed unless they are listed in `headers`. An unsigned created or
+            // expires can be changed by anyone, so it does not satisfy the requirement
             hasParam: (param) => {
                 switch (param.toLowerCase()) {
+                    case 'created':
+                    case 'expires':
+                        return parsedHeader.has(param) && baseParts.has(`(${param})`);
                     case 'keyid':
                         return parsedHeader.has('keyId');
                     case 'alg':
