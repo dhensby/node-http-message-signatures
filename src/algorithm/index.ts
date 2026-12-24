@@ -18,6 +18,13 @@ import { SigningKey, Algorithm, Verifier } from '../types';
 import { UnknownAlgorithmError } from '../errors';
 
 /**
+ * The salt length, in bytes, that RFC 9421 section 3.3.1 requires for `rsa-pss-sha512`.
+ *
+ * Node.js signs with the longest salt that fits the key unless it is told otherwise.
+ */
+const RSA_PSS_SHA512_SALT_LENGTH = 64;
+
+/**
  * A helper method for easier consumption of the library.
  *
  * Consumers of the library can use this function to create a signer "out of the box" using a PEM
@@ -35,6 +42,7 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
             signer.sign = async (data: Buffer) => createSign('sha512').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PSS_PADDING,
+                saltLength: RSA_PSS_SHA512_SALT_LENGTH,
             } as SignPrivateKeyInput);
             break;
         case 'rsa-v1_5-sha256':
@@ -97,6 +105,8 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
             }
             break;
         case 'rsa-pss-sha512':
+            // No salt length is set, so Node.js detects it from the signature. Releases up to 1.1.2 signed
+            // with the longest salt that fits the key, and those signatures must continue to verify.
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha512').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PSS_PADDING,
