@@ -2,7 +2,7 @@ import { generateKeyPair, sign, verify } from 'crypto';
 import { promisify } from 'util';
 import { createSigner, createVerifier } from '../../src';
 import { expect } from 'chai';
-import { RSA_PKCS1_PSS_PADDING } from 'constants';
+import { RSA_PKCS1_PSS_PADDING, RSA_PSS_SALTLEN_MAX_SIGN } from 'constants';
 import { readFile } from 'fs';
 import { join } from 'path';
 
@@ -33,6 +33,19 @@ describe('rsa-pss-sha512', () => {
                     padding: RSA_PKCS1_PSS_PADDING,
                 }, arg));
             });
+            [2048, 3072, 4096].forEach((modulusLength) => {
+                it(`signs with a 64 byte salt using a ${modulusLength} bit key`, async () => {
+                    const { publicKey, privateKey } = await promisify(generateKeyPair)('rsa', { modulusLength });
+                    const data = Buffer.from('some random data');
+                    const sig = await createSigner(privateKey, 'rsa-pss-sha512').sign(data);
+                    // a verifier with a fixed salt length rejects a signature that has any other salt length
+                    expect(verify('sha512', data, {
+                        key: publicKey,
+                        padding: RSA_PKCS1_PSS_PADDING,
+                        saltLength: 64,
+                    }, sig)).to.equal(true);
+                });
+            });
         });
         describe('verifying', () => {
             it('verifies a signature', async () => {
@@ -43,6 +56,26 @@ describe('rsa-pss-sha512', () => {
                     padding: RSA_PKCS1_PSS_PADDING,
                 });
                 expect(sig).to.satisfy((arg: Buffer) => verifier(data, arg));
+            });
+            it('verifies a signature with a 64 byte salt', async () => {
+                const data = Buffer.from('some random data');
+                const sig = sign('sha512', data, {
+                    key: rsaKeyPair.privateKey,
+                    padding: RSA_PKCS1_PSS_PADDING,
+                    saltLength: 64,
+                });
+                expect(await createVerifier(rsaKeyPair.publicKey, 'rsa-pss-sha512')(data, sig)).to.equal(true);
+            });
+            it('verifies a signature with the maximum salt length, as made by releases up to 1.1.2', async () => {
+                const data = Buffer.from('some random data');
+                const sig = sign('sha512', data, {
+                    key: rsaKeyPair.privateKey,
+                    padding: RSA_PKCS1_PSS_PADDING,
+                    saltLength: RSA_PSS_SALTLEN_MAX_SIGN,
+                });
+                const verifier = createVerifier(rsaKeyPair.publicKey, 'rsa-pss-sha512');
+                expect(await verifier(data, sig)).to.equal(true);
+                expect(await verifier(Buffer.from('some other data'), sig)).to.equal(false);
             });
         });
     });
