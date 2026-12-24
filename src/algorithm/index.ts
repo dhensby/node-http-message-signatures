@@ -14,8 +14,20 @@ import {
     KeyObject,
 } from 'crypto';
 import { RSA_PKCS1_PADDING, RSA_PKCS1_PSS_PADDING } from 'constants';
-import { SigningKey, Algorithm, Verifier } from '../types';
+import { SigningKey, Algorithm, SignatureParameters } from '../types';
 import { UnknownAlgorithmError } from '../errors';
+
+/**
+ * A signing key that uses Node.js crypto. Its signer accepts any bytes and returns a `Buffer`
+ */
+export interface NodeSigningKey extends SigningKey {
+    sign: (data: Uint8Array) => Promise<Buffer>;
+}
+
+/**
+ * A verifier that uses Node.js crypto. It accepts any bytes
+ */
+export type NodeVerifier = (data: Uint8Array, signature: Uint8Array, parameters?: SignatureParameters) => Promise<boolean | null>;
 
 /**
  * The salt length, in bytes, that RFC 9421 section 3.3.1 requires for `rsa-pss-sha512`.
@@ -32,47 +44,47 @@ const RSA_PSS_SHA512_SALT_LENGTH = 64;
  *
  * @todo - read the key and determine its type automatically to make usage even easier
  */
-export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | SignPrivateKeyInput, alg: Algorithm, id?: string): SigningKey {
-    const signer = { alg } as SigningKey;
+export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | SignPrivateKeyInput, alg: Algorithm, id?: string): NodeSigningKey {
+    const signer = { alg } as NodeSigningKey;
     switch (alg) {
         case 'hmac-sha256':
-            signer.sign = async (data: Buffer) => createHmac('sha256', key as BinaryLike).update(data).digest();
+            signer.sign = async (data: Uint8Array) => createHmac('sha256', key as BinaryLike).update(data).digest();
             break;
         case 'rsa-pss-sha512':
-            signer.sign = async (data: Buffer) => createSign('sha512').update(data).sign({
+            signer.sign = async (data: Uint8Array) => createSign('sha512').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PSS_PADDING,
                 saltLength: RSA_PSS_SHA512_SALT_LENGTH,
             } as SignPrivateKeyInput);
             break;
         case 'rsa-v1_5-sha256':
-            signer.sign = async (data: Buffer) => createSign('sha256').update(data).sign({
+            signer.sign = async (data: Uint8Array) => createSign('sha256').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as SignPrivateKeyInput);
             break;
         case 'rsa-v1_5-sha1':
             // this is legacy for cavage
-            signer.sign = async (data: Buffer) => createSign('sha1').update(data).sign({
+            signer.sign = async (data: Uint8Array) => createSign('sha1').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as SignPrivateKeyInput);
             break;
         case 'ecdsa-p256-sha256':
-            signer.sign = async (data: Buffer) => createSign('sha256').update(data).sign({
+            signer.sign = async (data: Uint8Array) => createSign('sha256').update(data).sign({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }); 
             break;
         case 'ecdsa-p384-sha384':
-            signer.sign = async (data: Buffer) => createSign('sha384').update(data).sign({
+            signer.sign = async (data: Uint8Array) => createSign('sha384').update(data).sign({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             });
             break;
         case 'ed25519':
-            signer.sign = async (data: Buffer) => sign(null, data, key as KeyLike);
-            // signer.sign = async (data: Buffer) => createSign('ed25519').update(data).sign(key as KeyLike);
+            signer.sign = async (data: Uint8Array) => sign(null, data, key as KeyLike);
+            // signer.sign = async (data: Uint8Array) => createSign('ed25519').update(data).sign(key as KeyLike);
             break;
         default:
             throw new UnknownAlgorithmError(`Unsupported signing algorithm ${alg}`);
@@ -95,11 +107,11 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
  *
  * @todo - attempt to look up algorithm automatically
  */
-export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput | VerifyPublicKeyInput, alg: Algorithm): Verifier {
+export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput | VerifyPublicKeyInput, alg: Algorithm): NodeVerifier {
     let verifier;
     switch (alg) {
         case 'hmac-sha256':
-            verifier = async (data: Buffer, signature: Buffer) => {
+            verifier = async (data: Uint8Array, signature: Uint8Array) => {
                 const expected = createHmac('sha256', key as BinaryLike).update(data).digest();
                 return signature.length === expected.length && timingSafeEqual(signature, expected);
             }
@@ -107,37 +119,37 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
         case 'rsa-pss-sha512':
             // No salt length is set, so Node.js detects it from the signature. Releases up to 1.1.2 signed
             // with the longest salt that fits the key, and those signatures must continue to verify.
-            verifier = async (data: Buffer, signature: Buffer) => createVerify('sha512').update(data).verify({
+            verifier = async (data: Uint8Array, signature: Uint8Array) => createVerify('sha512').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PSS_PADDING,
             } as VerifyPublicKeyInput, signature);
             break;
         case 'rsa-v1_5-sha1':
-            verifier = async (data: Buffer, signature: Buffer) => createVerify('sha1').update(data).verify({
+            verifier = async (data: Uint8Array, signature: Uint8Array) => createVerify('sha1').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as VerifyPublicKeyInput, signature);
             break;
         case 'rsa-v1_5-sha256':
-            verifier = async (data: Buffer, signature: Buffer) => createVerify('sha256').update(data).verify({
+            verifier = async (data: Uint8Array, signature: Uint8Array) => createVerify('sha256').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as VerifyPublicKeyInput, signature);
             break;
         case 'ecdsa-p256-sha256':
-            verifier = async (data: Buffer, signature: Buffer) => createVerify('sha256').update(data).verify({
+            verifier = async (data: Uint8Array, signature: Uint8Array) => createVerify('sha256').update(data).verify({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }, signature);
             break;
         case 'ecdsa-p384-sha384':
-            verifier = async (data: Buffer, signature: Buffer) => createVerify('sha384').update(data).verify({
+            verifier = async (data: Uint8Array, signature: Uint8Array) => createVerify('sha384').update(data).verify({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }, signature);
             break;
         case 'ed25519':
-            verifier = async (data: Buffer, signature: Buffer) => verify(null, data, key as KeyLike, signature) as unknown as boolean;
+            verifier = async (data: Uint8Array, signature: Uint8Array) => verify(null, data, key as KeyLike, signature) as unknown as boolean;
             break;
         default:
             throw new UnknownAlgorithmError(`Unsupported signing algorithm ${alg}`);

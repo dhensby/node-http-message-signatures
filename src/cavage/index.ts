@@ -2,6 +2,7 @@ import { parseItem } from 'structured-headers';
 import { Algorithm, Request, Response, SignConfig, SignatureParameters, VerifyConfig, defaultParams, isRequest } from '../types';
 import { quoteString } from '../structured-header';
 import { MalformedSignatureError, VerificationError } from '../errors';
+import { decodeBase64, encodeBase64, encodeText } from '../bytes';
 import { checkSignature } from '../verify';
 
 function mapCavageAlgorithm(alg: string): Algorithm {
@@ -178,7 +179,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
     const signatureBase = createSignatureBase(config.fields ?? ['@created', '@expires'], message, signingParameters);
     const base = formatSignatureBase(signatureBase);
     // call sign
-    const signature = await config.key.sign(Buffer.from(base));
+    const signature = await config.key.sign(encodeText(base));
     const headerNames = signatureBase.map(([key]) => key);
     // there is a somewhat deliberate and intentional deviation from spec here:
     // If no headers (config.fields) are specified, the spec allows for it to be *inferred*
@@ -197,7 +198,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
             return `${name}="${value.toString()}"`
         }),
         `headers="${headerNames.join(' ')}"`,
-        `signature="${signature.toString('base64')}"`,
+        `signature="${encodeBase64(signature)}"`,
     ].join(',');
     return {
         ...message,
@@ -284,6 +285,11 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         }
         throw e;
     }
+    // a signature that can't be decoded can't be valid, whether or not the key is known
+    const signature = decodeBase64(parsedHeader.get('signature'));
+    if (!signature) {
+        return false;
+    }
     // now look to verify the signature! Build the expected "signing base" and verify it!
     const params = Array.from(parsedHeader.entries()).reduce((params, [key, value]) => {
         let keyName = key;
@@ -325,5 +331,5 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
     if (key?.algs && alg !== undefined && !keyChoosesAlg && !key.algs.includes(alg)) {
         return false;
     }
-    return key?.verify(Buffer.from(base), Buffer.from(parsedHeader.get('signature'), 'base64'), params) ?? null;
+    return key?.verify(encodeText(base), signature, params) ?? null;
 }
