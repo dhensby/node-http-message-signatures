@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.4](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.3...v1.1.4) (2026-12-24)
+
+### Bug Fixes
+
+* **cavage:** sign expires by default, require it to be signed ([b984271](https://github.com/dhensby/node-http-message-signatures/commit/b984271e299452328a792d93543bd9e624746852))
+* **httpbis:** match component parameters when checking required fields ([977a72d](https://github.com/dhensby/node-http-message-signatures/commit/977a72da8dc58cf1603c3c3d8d93bcecd821d953))
+
 ## [1.1.3](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.2...v1.1.3) (2026-12-24)
 
 ### Bug Fixes
