@@ -193,20 +193,53 @@ function normaliseParams(params: Parameters): Map<string, string | number | bool
     return map;
 }
 
+/**
+ * Get a string that is the same for equal component identifiers. The order of the parameters is
+ * not significant when identifiers are compared (RFC 9421 section 2)
+ */
+function getComponentId(name: string, params: Parameters): string {
+    const sortedParams = Array.from(params.entries()).sort(([a], [b]) => a < b ? -1 : 1);
+    return serializeItem([name.toLowerCase(), new Map(sortedParams)]);
+}
+
+/**
+ * Throws if a component has a parameter that the built-in logic doesn't understand. Ignoring the
+ * parameter would sign or verify a different value to the one that the identifier describes
+ */
+function assertSupportedParams(component: string, params: Map<string, string | number | boolean>): void {
+    const flags = component.startsWith('@') ? ['req'] : ['req', 'sf', 'bs'];
+    const stringParam = component.startsWith('@') ? (component === '@query-param' ? 'name' : null) : 'key';
+    params.forEach((value, param) => {
+        if (!flags.includes(param) && param !== stringParam) {
+            throw new Error(`Unsupported parameter "${param}" for component "${component}"`);
+        }
+        if (param === stringParam ? typeof value !== 'string' : value !== true) {
+            throw new Error(`Invalid value for parameter "${param}" of component "${component}"`);
+        }
+    });
+}
+
 export function createSignatureBase(config: CommonConfig & { fields: string[] }, res: Response, req?: Request): [string, string[]][];
 export function createSignatureBase(config: CommonConfig & { fields: string[] }, req: Request): [string, string[]][];
 
 export function createSignatureBase(config: CommonConfig & { fields: string[] }, res: Request | Response, req?: Request): [string, string[]][] {
+    const componentIds = new Set<string>();
     return (config.fields).reduce<[string, string[]][]>((base, fieldName) => {
         const [field, params] = parseItem(quoteString(fieldName)) as [string, Parameters];
         const fieldParams = normaliseParams(params);
         const lcFieldName = field.toLowerCase();
         if (lcFieldName !== '@signature-params') {
+            const componentId = getComponentId(lcFieldName, params);
+            if (componentIds.has(componentId)) {
+                throw new Error(`Duplicate component ${componentId}`);
+            }
+            componentIds.add(componentId);
             let value: string[] | null = null;
             if (config.componentParser) {
                 value = config.componentParser(lcFieldName, fieldParams, res, req) ?? null;
             }
             if (value === null) {
+                assertSupportedParams(lcFieldName, fieldParams);
                 value = field.startsWith('@') ? deriveComponent(lcFieldName, fieldParams, res as Response, req) : extractHeader(lcFieldName, fieldParams, res as Response, req);
             }
             base.push([serializeItem([field, params]), value]);
@@ -361,6 +394,51 @@ function getSignedCreationTime([components, params]: InnerList, { headers }: Req
     return Number.isNaN(time) ? null : Math.floor(time / 1000);
 }
 
+/**
+ * Components that only a request has. On a response, they can only be covered with the `req` parameter
+ */
+const requestComponents = [
+    '@method',
+    '@target-uri',
+    '@authority',
+    '@scheme',
+    '@request-target',
+    '@path',
+    '@query',
+    '@query-param',
+];
+
+/**
+ * Check if a signature covers a required field. The parameters must match too, because they change
+ * which value is signed: `content-digest;req` is the digest of the request, not of the response, and
+ * `content-digest;key="sha-256"` is only one member of the field. There are these exceptions:
+ * - `sf` and `bs` only change how the whole field is encoded, so they also cover the plain field
+ * - `req` is implied when a response signature is required to cover a component that only requests have
+ * - `@query-param` without a `name` accepts any query parameter
+ */
+function coversField([components]: InnerList, requiredField: string, message: Request | Response): boolean {
+    const [requiredName, requiredParams] = parseItem(quoteString(requiredField)) as [string, Parameters];
+    const field = requiredName.toLowerCase();
+    const required = getComponentId(field, requiredParams);
+    return components.some(([name, componentParams]) => {
+        if (typeof name !== 'string' || name.toLowerCase() !== field) {
+            return false;
+        }
+        const params = new Map(componentParams);
+        const ignoredParams: string[] = [];
+        if (!field.startsWith('@')) {
+            ignoredParams.push('sf', 'bs');
+        } else if (requestComponents.includes(field) && !isRequest(message)) {
+            ignoredParams.push('req');
+        }
+        if (field === '@query-param') {
+            ignoredParams.push('name');
+        }
+        ignoredParams.filter((param) => !requiredParams.has(param)).forEach((param) => params.delete(param));
+        return getComponentId(field, params) === required;
+    });
+}
+
 export async function verifyMessage(config: VerifyConfig, response: Response, request?: Request): Promise<boolean | null>;
 export async function verifyMessage(config: VerifyConfig, request: Request): Promise<boolean | null>;
 
@@ -428,8 +506,7 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         }
         checkSignature(config, {
             hasParam: (param) => input[1].has(param),
-            // this could be tricky, what if we say "@method" but there is "@method;req"
-            hasField: (field) => input[0].some(([fieldName]) => fieldName === field),
+            hasField: (field) => coversField(input, field, message),
             created: input[1].get('created') as number | undefined,
             expires: input[1].get('expires') as number | undefined,
             // the creation time is the created parameter, or the date header if the signature covers it

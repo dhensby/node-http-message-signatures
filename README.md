@@ -206,6 +206,15 @@ or uses an algorithm that the key does not allow. It checks the signature times 
 before it looks up the key, so a signature that fails these checks resolves to `false` even if no key is found. It
 throws a `MalformedSignatureError` if the `Signature` header has no signature value or repeats a parameter.
 
+#### Requiring fields to be signed
+
+A valid signature only protects the components it covers. Use `requiredFields` to reject signatures that do not cover the
+components you rely on. With `httpbis.verifyMessage()`, component parameters are part of the match:
+
+- `content-digest` requires the whole `Content-Digest` field of the message you are verifying.
+- `content-digest;req` requires the `Content-Digest` field of the request, when you are verifying a response.
+- `content-digest;key="sha-256"` requires only the `sha-256` member of the field.
+
 ### Verifying a response with request components
 
 The HTTP Message Signatures specification allows for responses to reference parts of the request and incorporate them
@@ -220,7 +229,7 @@ const { httpbis: { verifyMessage }, createVerifier } = require('http-message-sig
     const keys = new Map();
     keys.set('my-key-id', {
         id: 'my-key-id',
-        alg: 'hmac-sha256',
+        algs: ['hmac-sha256'],
         // as with signing, you can provide your own verifier here instead of using the built-in helpers
         verify: createVerifier('sharedsecret', 'hmac-sha256'),
     });
@@ -276,7 +285,7 @@ const { httpbis: { verifyMessage } } = require('http-message-signatures');
     const keys = new Map();
     keys.set('my-key-id', {
         id: 'my-key-id',
-        alg: 'hmac-sha256',
+        algs: ['hmac-sha256'],
         // provide a custom verify function
         async verify(data, signature, parameters) {
             const key = await crypto.subtle.importKey('raw', Buffer.from('sharedsecret'), {
