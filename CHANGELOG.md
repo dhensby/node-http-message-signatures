@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.3](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.2...v1.1.3) (2026-12-24)
+
+### Bug Fixes
+
+* **algorithm:** sign rsa-pss-sha512 with a 64 byte salt ([ea21d2b](https://github.com/dhensby/node-http-message-signatures/commit/ea21d2b5b7c56dca3bc73f4e988a663a9f015f4e))
+
 ## [1.1.2](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.1...v1.1.2) (2026-11-30)
 
 ### Bug Fixes
