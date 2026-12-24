@@ -977,6 +977,30 @@ describe('cavage', () => {
                 expect(result).to.equal(false);
                 expect(keyLookup).to.have.callCount(0);
             });
+            describe('signature encoding', () => {
+                // these bytes use both of the characters that differ between base64 and base64url
+                const bytes = [251, 239, 190, 255];
+                const verifyWith = async (signature: string) => {
+                    const verify = stub().resolves(true);
+                    const result = await cavage.verifyMessage({
+                        keyLookup: stub().resolves({ verify }),
+                    }, makeRequest(`keyId="test-key-a", algorithm="hs2019", created=1664267652, headers="(created)", signature="${signature}"`));
+                    return { result, verify };
+                };
+                Object.entries({
+                    'base64': '++++/w==',
+                    'base64 without padding': '++++/w',
+                    'base64url': '----_w==',
+                    'base64url without padding': '----_w',
+                }).forEach(([name, signature]) => {
+                    it(`decodes ${name}`, async () => {
+                        const { result, verify } = await verifyWith(signature);
+                        expect(result).to.equal(true);
+                        expect(verify).to.have.callCount(1);
+                        expect(Array.from(verify.firstCall.args[1])).to.deep.equal(bytes);
+                    });
+                });
+            });
         });
     });
 });
