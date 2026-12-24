@@ -70,6 +70,20 @@ it is expected that the Node.js application has taken steps to ensure that heade
 "garbage". For this library to take on that obligation would be to widen the scope of the library to
 a complete HTTP Message validator.
 
+## Using the library without Node.js
+
+The main entry point includes `createSigner()` and `createVerifier()`, which need Node.js crypto. In browsers and other
+runtimes, import `http-message-signatures/core` instead. It has all the other named exports, and works with
+[your own signer](#signing-with-your-own-signer) and [verifier](#verifying-with-your-own-verifier).
+
+```js
+import { httpbis } from 'http-message-signatures/core';
+```
+
+## Upgrading from v1
+
+See [UPGRADING.md](https://github.com/dhensby/node-http-message-signatures/blob/alpha/UPGRADING.md).
+
 ## Examples
 
 > NB: These examples show the "minimal" signature implementation. That is, they provider a proof of possession of the
@@ -140,11 +154,11 @@ function createMySigner() {
         id: 'my-key-id',
         alg: 'hmac-sha256',
         async sign(data) {
-            const key = await crypto.subtle.importKey('raw', Buffer.from('sharedsecret'), {
+            const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('sharedsecret'), {
                 name: 'HMAC',
                 hash: 'SHA-256',
             }, true, ['sign', 'verify']);
-            return Buffer.from(await crypto.subtle.sign('HMAC', key, data));
+            return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
         },
     };
 }
@@ -278,7 +292,7 @@ For example, using SubtleCrypto:
 
 ```js
 const { webcrypto: crypto } = require('node:crypto');
-const { httpbis: { verifyMessage } } = require('http-message-signatures');
+const { httpbis: { verifyMessage } } = require('http-message-signatures/core');
 
 (async () => {
     // an example keystore for looking up keys by ID
@@ -288,7 +302,7 @@ const { httpbis: { verifyMessage } } = require('http-message-signatures');
         algs: ['hmac-sha256'],
         // provide a custom verify function
         async verify(data, signature, parameters) {
-            const key = await crypto.subtle.importKey('raw', Buffer.from('sharedsecret'), {
+            const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('sharedsecret'), {
                 name: 'HMAC',
                 hash: 'SHA-256',
             }, true, ['sign', 'verify']);
