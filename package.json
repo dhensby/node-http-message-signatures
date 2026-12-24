@@ -4,6 +4,24 @@
   "description": "HTTP message signature implementation",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./core": {
+      "types": "./lib/core.d.ts",
+      "default": "./lib/core.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "core": [
+        "lib/core.d.ts"
+      ]
+    }
+  },
   "scripts": {
     "build": "tsc",
     "lint": "eslint ./src/**/*.ts ./test/**/*.ts",
