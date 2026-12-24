@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0-alpha.1](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.4...v2.0.0-alpha.1) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+* the package now has an exports map, so deep imports such as
+http-message-signatures/lib/httpbis no longer work. Import from
+http-message-signatures or http-message-signatures/core instead.
+* custom signers and verifiers receive a Uint8Array instead of a
+Buffer. Wrap it with Buffer.from(data) before you call Buffer methods: in
+JavaScript, data.toString('base64') on a Uint8Array does not throw, it returns
+comma-separated numbers. cavage.verifyMessage() resolves to false, without
+looking up the key, if the signature is not valid base64 or base64url.
+
+### Features
+
+* add a core entry point that does not need Node.js ([59022ce](https://github.com/dhensby/node-http-message-signatures/commit/59022ce41a91fcb39887498fd9a3dcd151ce4e11)), closes [#182](https://github.com/dhensby/node-http-message-signatures/issues/182)
+* replace Buffer with Uint8Array ([a1d1e89](https://github.com/dhensby/node-http-message-signatures/commit/a1d1e89f0fe641d425d6efba22f4dbfa74ec3764)), closes [#182](https://github.com/dhensby/node-http-message-signatures/issues/182)
+
 ## [1.1.4](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.3...v1.1.4) (2026-12-24)
 
 ### Bug Fixes
