@@ -214,6 +214,8 @@ components you rely on. With `httpbis.verifyMessage()`, component parameters are
 - `content-digest` requires the whole `Content-Digest` field of the message you are verifying.
 - `content-digest;req` requires the `Content-Digest` field of the request, when you are verifying a response.
 - `content-digest;key="sha-256"` requires only the `sha-256` member of the field.
+- `content-digest;sf` requires the parsed value of the field. It does not satisfy `content-digest`, because parsing keeps
+  only the last of any repeated keys, so the field can be changed without changing the signed value.
 
 ### Verifying a response with request components
 

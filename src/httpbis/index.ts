@@ -412,9 +412,13 @@ const requestComponents = [
  * Check if a signature covers a required field. The parameters must match too, because they change
  * which value is signed: `content-digest;req` is the digest of the request, not of the response, and
  * `content-digest;key="sha-256"` is only one member of the field. There are these exceptions:
- * - `sf` and `bs` only change how the whole field is encoded, so they also cover the plain field
+ * - `bs` encodes the field without parsing it, so it also covers the plain field
+ * - `sf` with `key` signs the same value as `key` alone, so it also covers the `key` component
  * - `req` is implied when a response signature is required to cover a component that only requests have
  * - `@query-param` without a `name` accepts any query parameter
+ *
+ * `sf` alone does not cover the plain field. It signs the parsed value, and different fields can parse to
+ * the same value: only the last of any repeated dictionary keys is kept
  */
 function coversField([components]: InnerList, requiredField: string, message: Request | Response): boolean {
     const [requiredName, requiredParams] = parseItem(quoteString(requiredField)) as [string, Parameters];
@@ -427,7 +431,10 @@ function coversField([components]: InnerList, requiredField: string, message: Re
         const params = new Map(componentParams);
         const ignoredParams: string[] = [];
         if (!field.startsWith('@')) {
-            ignoredParams.push('sf', 'bs');
+            ignoredParams.push('bs');
+            if (requiredParams.has('key')) {
+                ignoredParams.push('sf');
+            }
         } else if (requestComponents.includes(field) && !isRequest(message)) {
             ignoredParams.push('req');
         }
