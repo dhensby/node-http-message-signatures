@@ -9,8 +9,13 @@ export interface Response {
     headers: Record<string, string | string[]>;
 }
 
-export type Signer = (data: Buffer) => Promise<Buffer>;
-export type Verifier = (data: Buffer, signature: Buffer, parameters?: SignatureParameters) => Promise<boolean | null>;
+/**
+ * Signs the data and returns the signature bytes. A Node.js `Buffer` is a `Uint8Array`, so it can be returned as it is.
+ *
+ * The data is typed as `Uint8Array<ArrayBuffer>` so that it can be passed to Web Crypto.
+ */
+export type Signer = (data: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>;
+export type Verifier = (data: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, parameters?: SignatureParameters) => Promise<boolean | null>;
 export type VerifierFinder = (parameters: SignatureParameters) => Promise<VerifyingKey | null>;
 
 export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | string;

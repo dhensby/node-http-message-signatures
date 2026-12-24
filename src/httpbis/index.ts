@@ -29,6 +29,7 @@ import {
     UnknownKeyError,
     UnsupportedAlgorithmError,
 } from '../errors';
+import { encodeBase64, encodeText, toArrayBuffer } from '../bytes';
 import { checkSignature } from '../verify';
 
 export function deriveComponent(component: string, params: Map<string, string | number | boolean>, res: Response, req?: Request): string[];
@@ -167,8 +168,8 @@ export function extractHeader(header: string, params: Map<string, string | numbe
     }
     if (params.has('bs')) {
         return [values.map((val) => {
-            const encoded = Buffer.from(val.trim().replace(/\n\s*/gm, ' '));
-            return `:${encoded.toString('base64')}:`
+            const encoded = encodeText(val.trim().replace(/\n\s*/gm, ' '));
+            return `:${encodeBase64(encoded)}:`
         }).join(', ')];
     }
     // raw encoding
@@ -308,7 +309,7 @@ export function createSigningParameters(config: SignConfig): Parameters {
     }, new Map());
 }
 
-export function augmentHeaders(headers: Record<string, string | string[]>, signature: Buffer, signatureInput: string, name?: string): Record<string, string | string[]> {
+export function augmentHeaders(headers: Record<string, string | string[]>, signature: Uint8Array, signatureInput: string, name?: string): Record<string, string | string[]> {
     let signatureHeaderName = 'Signature';
     let signatureInputHeaderName = 'Signature-Input';
     let signatureHeader: DictionaryType = new Map();
@@ -341,7 +342,7 @@ export function augmentHeaders(headers: Record<string, string | string[]>, signa
         signatureName += count.toString();
     }
     // append our signature and signature-inputs to the headers and return
-    signatureHeader.set(signatureName, [signature.buffer.slice(signature.byteOffset, signature.byteOffset + signature.byteLength) as ArrayBuffer, new Map()]);
+    signatureHeader.set(signatureName, [toArrayBuffer(signature), new Map()]);
     inputHeader.set(signatureName, parseList(signatureInput)[0]);
     return {
         ...headers,
@@ -368,7 +369,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
     signatureBase.push(['"@signature-params"', [signatureInput]]);
     const base = formatSignatureBase(signatureBase);
     // call sign
-    const signature = await config.key.sign(Buffer.from(base));
+    const signature = await config.key.sign(encodeText(base));
     return {
         ...message,
         headers: augmentHeaders({ ...message.headers }, signature, signatureInput, config.name),
@@ -525,7 +526,7 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         if (!(signature[0] instanceof ArrayBuffer)) {
             throw new MalformedSignatureError('Malformed signature');
         }
-        return key.verify(Buffer.from(base), Buffer.from(signature[0] as ArrayBuffer), signatureParams);
+        return key.verify(encodeText(base), new Uint8Array(signature[0]), signatureParams);
     }));
     const results = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
     const verified = results.filter((result) => result === true).length;
