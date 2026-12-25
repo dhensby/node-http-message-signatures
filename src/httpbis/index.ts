@@ -126,9 +126,14 @@ export function deriveComponent(component: string, params: Map<string, string | 
             if (!searchParams.has(name)) {
                 throw new Error(`Expected query parameter "${name}" not found`);
             }
+            const values = searchParams.getAll(name);
+            // RFC 9421 section 2.2.8: a parameter that occurs multiple times must not be signed
+            if (values.length > 1) {
+                throw new Error(`Query parameter "${name}" occurs more than once`);
+            }
             // encodeURIComponent leaves !'()~ as-is, but the application/x-www-form-urlencoded
             // percent-encode set used by RFC 9421 Section 2.2.8 includes them
-            return searchParams.getAll(name).map((value) => encodeURIComponent(value)
+            return values.map((value) => encodeURIComponent(value)
                 .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`));
         }
         case '@status': {

@@ -9,6 +9,15 @@ describe('httpbis RFC 9421 rules', () => {
         headers: { 'Content-Type': 'text/plain' },
     };
 
+    async function rejection(promise: Promise<unknown>): Promise<Error> {
+        try {
+            await promise;
+        } catch (e) {
+            return e as Error;
+        }
+        return expect.fail('Expected to throw');
+    }
+
     function verify(message: Request, verifyingKey: Partial<VerifyingKey> = {}, config: Partial<VerifyConfig> = {}) {
         return httpbis.verifyMessage({
             keyLookup: async () => ({ verify: createVerifier('secret', 'hmac-sha256'), ...verifyingKey }),
@@ -52,6 +61,20 @@ describe('httpbis RFC 9421 rules', () => {
             ['delete', 'get', 'head', 'options', 'Post', 'put'].forEach((method) => {
                 expect(httpbis.deriveComponent('@method', new Map(), { ...request, method })).to.deep.equal([method.toUpperCase()]);
             });
+        });
+    });
+
+    describe('@query-param', () => {
+        const repeated = { ...request, url: 'https://example.com/path?a=1&b=2&a=3' };
+        it('does not sign a repeated query parameter', async () => {
+            const error = await rejection(httpbis.signMessage({ key, fields: ['@query-param;name="a"'] }, repeated));
+            expect(error.message).to.equal('Query parameter "a" occurs more than once');
+            await httpbis.signMessage({ key, fields: ['@query-param;name="b"'] }, repeated);
+        });
+        it('does not verify a repeated query parameter', async () => {
+            const signed = await signRaw('"@query-param";name="a": 1\n"@query-param";name="a": 3', '("@query-param";name="a")');
+            const error = await rejection(verify({ ...signed, url: repeated.url }));
+            expect(error.message).to.equal('Query parameter "a" occurs more than once');
         });
     });
 });
