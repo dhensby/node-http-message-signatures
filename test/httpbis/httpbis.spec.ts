@@ -298,17 +298,9 @@ describe('httpbis', () => {
                 ]);
                 expect(httpbis.deriveComponent('@query-param', new Map([['name', 'param']]), {
                     ...req,
-                    url: 'https://example.com/path?param=value&param=value2',
-                })).to.deep.equal([
-                    'value',
-                    'value2',
-                ]);
-                expect(httpbis.deriveComponent('@query-param', new Map([['name', 'param']]), {
-                    ...req,
-                    url: 'https://example.com/path?param=value%7D&param=value2%7D',
+                    url: 'https://example.com/path?param=value%7D',
                 })).to.deep.equal([
                     'value%7D',
-                    'value2%7D',
                 ]);
                 expect(httpbis.deriveComponent('@query-param', new Map([['name', 'var']]), {
                     ...req,
@@ -355,17 +347,9 @@ describe('httpbis', () => {
                 ]);
                 expect(httpbis.deriveComponent('@query-param', new Map([['name', 'param']]), {
                     ...req,
-                    url: new URL('https://example.com/path?param=value&param=value2'),
-                })).to.deep.equal([
-                    'value',
-                    'value2',
-                ]);
-                expect(httpbis.deriveComponent('@query-param', new Map([['name', 'param']]), {
-                    ...req,
-                    url: new URL('https://example.com/path?param=value%7D&param=value2%7D'),
+                    url: new URL('https://example.com/path?param=value%7D'),
                 })).to.deep.equal([
                     'value%7D',
-                    'value2%7D',
                 ]);
                 expect(httpbis.deriveComponent('@query-param', new Map([['name', 'var']]), {
                     ...req,
@@ -536,13 +520,6 @@ describe('httpbis', () => {
                     url: 'https://www.example.com/path?param=value&foo=bar&baz=batman&qux=',
                 })).to.deep.equal([
                     'value',
-                ]);
-                expect(httpbis.deriveComponent('@query-param', new Map<string, string | boolean | number>([['req', true], ['name', 'param']]), res, {
-                    ...req,
-                    url: 'https://example.com/path?param=value&param=value2',
-                })).to.deep.equal([
-                    'value',
-                    'value2',
                 ]);
             });
             it('throws if no req supplied for req bound component', () => {

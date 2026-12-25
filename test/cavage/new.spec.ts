@@ -917,6 +917,22 @@ describe('cavage', () => {
                 expect(verifierStub).to.have.callCount(1);
             });
         });
+        describe('created and expires that are not numbers', () => {
+            ['created', 'expires'].forEach((param) => {
+                it(`returns false for ${param}`, async () => {
+                    const verify = stub().resolves(true);
+                    expect(await cavage.verifyMessage({
+                        keyLookup: async () => ({ verify }),
+                        maxAge: 60,
+                    }, {
+                        method: 'GET',
+                        url: 'https://example.com/',
+                        headers: { Signature: `keyId="key",${param}=abc,headers="(${param})",signature="AAAA"` },
+                    })).to.equal(false);
+                    expect(verify).to.have.callCount(0);
+                });
+            });
+        });
         describe('malformed signatures and unknown keys', () => {
             // now === 1664267652
             beforeEach(() => {
