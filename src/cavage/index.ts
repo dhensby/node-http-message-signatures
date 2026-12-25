@@ -71,7 +71,7 @@ export function extractHeader(header: string, { headers }: Request | Response): 
     if (!headerTuple) {
         throw new Error(`No header ${headerName} found in headers`);
     }
-    return [(Array.isArray(headerTuple[1]) ? headerTuple[1] : [headerTuple[1]]).map((val) => val.trim().replace(/\n\s*/gm, ' ')).join(', ')];
+    return [(Array.isArray(headerTuple[1]) ? headerTuple[1] : [headerTuple[1]]).map((val) => val.trim().replace(/\r?\n\s*/gm, ' ')).join(', ')];
 }
 
 export function formatSignatureBase(base: [string, string[]][]): string {

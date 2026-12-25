@@ -1,4 +1,4 @@
-import { ExpiredError, UnacceptableSignatureError } from '../errors';
+import { ExpiredError, MalformedSignatureError, UnacceptableSignatureError } from '../errors';
 import { VerifyConfig } from '../types';
 
 /**
@@ -32,9 +32,17 @@ export interface SignatureToCheck {
  * Check that a signature is acceptable: it has the required parameters and fields, it is not
  * older than `maxAge`, it was not created after `notAfter` and it has not expired.
  *
- * Throws an `UnacceptableSignatureError` or an `ExpiredError` if the signature is not acceptable.
+ * Throws an `UnacceptableSignatureError` or an `ExpiredError` if the signature is not acceptable, or a
+ * `MalformedSignatureError` if `created` or `expires` is not an integer.
  */
 export function checkSignature(config: VerifyConfig, signature: SignatureToCheck, now: number): void {
+    // these come from the message, so they can have any type. Comparisons with a value that isn't a number
+    // are always false, so the checks below would accept it
+    [signature.created, signature.expires].forEach((time) => {
+        if (time !== undefined && !Number.isInteger(time)) {
+            throw new MalformedSignatureError('The created and expires parameters must be integers');
+        }
+    });
     const tolerance = config.tolerance ?? 0;
     const notAfter = config.notAfter instanceof Date ? Math.floor(config.notAfter.getTime() / 1000) : config.notAfter ?? now;
     const hasRequiredParams = (config.requiredParams ?? []).every((param) => signature.hasParam(param));

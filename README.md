@@ -44,6 +44,12 @@ headers. However, if the application is not running in http2 mode or the message
 not being built as a http2 message, then some of these pseudo headers will not be available to the
 application and must be derived from a URL.
 
+#### @method
+
+Methods are case-sensitive. This library signs the method as you give it, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`,
+`POST` and `PUT` are always signed in uppercase, as `fetch()` sends them. Give any other method in the case that is sent.
+For example, Node.js' `http.request()` sends `patch` as `PATCH`, so sign it as `PATCH`.
+
 #### @request-target
 
 The [`@request-target`](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-message-signatures#section-2.2.5)
