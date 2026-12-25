@@ -32,6 +32,15 @@ import {
 import { encodeBase64, encodeText, toArrayBuffer } from '../bytes';
 import { checkSignature } from '../verify';
 
+/**
+ * Methods are case sensitive (RFC 9421 section 2.2.1), so the case is not changed. The exceptions are
+ * the methods that `fetch()` sends in uppercase whatever case they are given in
+ */
+function normaliseMethod(method: string): string {
+    const upperCased = method.toUpperCase();
+    return ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT'].includes(upperCased) ? upperCased : method;
+}
+
 export function deriveComponent(component: string, params: Map<string, string | number | boolean>, res: Response, req?: Request): string[];
 export function deriveComponent(component: string, params: Map<string, string | number | boolean>, req: Request): string[];
 
@@ -52,7 +61,7 @@ export function deriveComponent(component: string, params: Map<string, string | 
             if (!isRequest(context)) {
                 throw new Error('Cannot derive @method from response');
             }
-            return [context.method.toUpperCase()];
+            return [normaliseMethod(context.method)];
         case '@target-uri': {
             if (!isRequest(context)) {
                 throw new Error('Cannot derive @target-uri on response');
@@ -118,9 +127,14 @@ export function deriveComponent(component: string, params: Map<string, string | 
             if (!searchParams.has(name)) {
                 throw new Error(`Expected query parameter "${name}" not found`);
             }
+            const values = searchParams.getAll(name);
+            // RFC 9421 section 2.2.8: a parameter that occurs multiple times must not be signed
+            if (values.length > 1) {
+                throw new Error(`Query parameter "${name}" occurs more than once`);
+            }
             // encodeURIComponent leaves !'()~ as-is, but the application/x-www-form-urlencoded
             // percent-encode set used by RFC 9421 Section 2.2.8 includes them
-            return searchParams.getAll(name).map((value) => encodeURIComponent(value)
+            return values.map((value) => encodeURIComponent(value)
                 .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`));
         }
         case '@status': {
@@ -168,12 +182,12 @@ export function extractHeader(header: string, params: Map<string, string | numbe
     }
     if (params.has('bs')) {
         return [values.map((val) => {
-            const encoded = encodeText(val.trim().replace(/\n\s*/gm, ' '));
+            const encoded = encodeText(val.trim().replace(/\r?\n\s*/gm, ' '));
             return `:${encodeBase64(encoded)}:`
         }).join(', ')];
     }
     // raw encoding
-    return [values.map((val) => val.trim().replace(/\n\s*/gm, ' ')).join(', ')];
+    return [values.map((val) => val.trim().replace(/\r?\n\s*/gm, ' ')).join(', ')];
 }
 
 function normaliseParams(params: Parameters): Map<string, string | number | boolean> {
@@ -351,13 +365,22 @@ export function augmentHeaders(headers: Record<string, string | string[]>, signa
     };
 }
 
+/**
+ * RFC 9421 section 2.1 requires component names in lowercase. This is only for signing: a signature
+ * that was made with another case is still verified with the names that it has
+ */
+function lowerCaseComponentName(field: string): string {
+    const [name, params] = parseItem(quoteString(field)) as [string, Parameters];
+    return serializeItem([name.toLowerCase(), params]);
+}
+
 export async function signMessage<T extends Response = Response, U extends Request = Request>(config: SignConfig, res: T, req?: U): Promise<T>;
 export async function signMessage<T extends Request = Request>(config: SignConfig, req: T): Promise<T>;
 
 export async function signMessage<T extends Request | Response = Request | Response, U extends Request = Request>(config: SignConfig, message: T, req?: U): Promise<T> {
     const signingParameters = createSigningParameters(config);
     const signatureBase = createSignatureBase({
-        fields: config.fields ?? [],
+        fields: (config.fields ?? []).map(lowerCaseComponentName),
         componentParser: config.componentParser,
     }, message as Response, req);
     const signatureInput = serializeList([
@@ -413,9 +436,13 @@ const requestComponents = [
  * Check if a signature covers a required field. The parameters must match too, because they change
  * which value is signed: `content-digest;req` is the digest of the request, not of the response, and
  * `content-digest;key="sha-256"` is only one member of the field. There are these exceptions:
- * - `sf` and `bs` only change how the whole field is encoded, so they also cover the plain field
+ * - `bs` encodes the field without parsing it, so it also covers the plain field
+ * - `sf` with `key` signs the same value as `key` alone, so it also covers the `key` component
  * - `req` is implied when a response signature is required to cover a component that only requests have
  * - `@query-param` without a `name` accepts any query parameter
+ *
+ * `sf` alone does not cover the plain field. It signs the parsed value, and different fields can parse to
+ * the same value: only the last of any repeated dictionary keys is kept
  */
 function coversField([components]: InnerList, requiredField: string, message: Request | Response): boolean {
     const [requiredName, requiredParams] = parseItem(quoteString(requiredField)) as [string, Parameters];
@@ -428,7 +455,10 @@ function coversField([components]: InnerList, requiredField: string, message: Re
         const params = new Map(componentParams);
         const ignoredParams: string[] = [];
         if (!field.startsWith('@')) {
-            ignoredParams.push('sf', 'bs');
+            ignoredParams.push('bs');
+            if (requiredParams.has('key')) {
+                ignoredParams.push('sf');
+            }
         } else if (requestComponents.includes(field) && !isRequest(message)) {
             ignoredParams.push('req');
         }
@@ -499,7 +529,9 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         if (!key) {
             return null;
         }
-        if (input[1].has('alg') && key.algs?.includes(input[1].get('alg') as string) === false) {
+        // without `algs`, the only algorithm is the one that `createVerifier()` was given, if it made the verifier
+        const algs = key.algs ?? (key.verify.alg ? [key.verify.alg] : undefined);
+        if (input[1].has('alg') && algs?.includes(input[1].get('alg') as string) === false) {
             throw new UnsupportedAlgorithmError('Unsupported key algorithm');
         }
         if (!isInnerList(input)) {

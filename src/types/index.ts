@@ -15,7 +15,12 @@ export interface Response {
  * The data is typed as `Uint8Array<ArrayBuffer>` so that it can be passed to Web Crypto.
  */
 export type Signer = (data: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>;
-export type Verifier = (data: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, parameters?: SignatureParameters) => Promise<boolean | null>;
+export type Verifier = ((data: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, parameters?: SignatureParameters) => Promise<boolean | null>) & {
+    /**
+     * The algorithm that the verifier uses. `createVerifier()` sets it
+     */
+    alg?: Algorithm;
+};
 export type VerifierFinder = (parameters: SignatureParameters) => Promise<VerifyingKey | null>;
 
 export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | string;
@@ -41,7 +46,9 @@ export interface VerifyingKey {
      */
     id?: string;
     /**
-     * The supported algorithms for this key
+     * The supported algorithms for this key. `httpbis.verifyMessage()` rejects a signature with a
+     * different `alg` parameter
+     * Default: the algorithm of the verifier, if `createVerifier()` made it, otherwise any algorithm
      */
     algs?: Algorithm[];
     /**
@@ -184,7 +191,8 @@ export interface VerifyConfig extends CommonConfig {
      * With `httpbis.verifyMessage()`, a field can have component parameters, and they must match the
      * signature. `content-digest` is the whole field of the message being verified: a signature that
      * only covers `content-digest;req` (the digest of the request) or `content-digest;key="sha-256"`
-     * (one member of the field) does not satisfy it. To require those, include the parameters, for
+     * (one member of the field) or `content-digest;sf` (the parsed value, which ignores repeated keys)
+     * does not satisfy it. To require those, include the parameters, for
      * example `content-digest;req`. When verifying a response, `req` can be left out for components
      * that only a request has, such as `@method`.
      * Default: []

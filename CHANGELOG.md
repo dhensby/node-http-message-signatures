@@ -18,6 +18,18 @@ looking up the key, if the signature is not valid base64 or base64url.
 * add a core entry point that does not need Node.js ([59022ce](https://github.com/dhensby/node-http-message-signatures/commit/59022ce41a91fcb39887498fd9a3dcd151ce4e11)), closes [#182](https://github.com/dhensby/node-http-message-signatures/issues/182)
 * replace Buffer with Uint8Array ([a1d1e89](https://github.com/dhensby/node-http-message-signatures/commit/a1d1e89f0fe641d425d6efba22f4dbfa74ec3764)), closes [#182](https://github.com/dhensby/node-http-message-signatures/issues/182)
 
+## [1.1.5](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.4...v1.1.5) (2026-12-25)
+
+### Bug Fixes
+
+* **httpbis:** do not accept the sf form of a field for the plain field ([fff980c](https://github.com/dhensby/node-http-message-signatures/commit/fff980c918a3230b51b582fdd912469beef7ef43))
+* **httpbis:** do not change custom or PATCH methods to uppercase when signing ([2acbe4d](https://github.com/dhensby/node-http-message-signatures/commit/2acbe4d128703ea6c73c5b4c329f2b245631f281))
+* **httpbis:** reject a signature alg that differs from the verifier algorithm ([6b7bc11](https://github.com/dhensby/node-http-message-signatures/commit/6b7bc11aba253ff1589c76b35cc674de1010cfc4))
+* **httpbis:** reject query parameters that occur more than once ([ed55049](https://github.com/dhensby/node-http-message-signatures/commit/ed55049b93462f716954afe5777dbba5b881c057))
+* **httpbis:** sign component names in lowercase ([236bb49](https://github.com/dhensby/node-http-message-signatures/commit/236bb49769c594b760734737ea0ae4b953cbc30a))
+* reject created and expires values that are not integers ([8e0049c](https://github.com/dhensby/node-http-message-signatures/commit/8e0049cd686c7a1a8dfc058a8375ac8721f86f8b))
+* replace line folding that uses CRLF with a single space ([d25f994](https://github.com/dhensby/node-http-message-signatures/commit/d25f994ccc03948c9327f6a6dca6dc78eddebb50))
+
 ## [1.1.4](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.3...v1.1.4) (2026-12-24)
 
 ### Bug Fixes

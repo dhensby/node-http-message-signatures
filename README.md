@@ -44,6 +44,12 @@ headers. However, if the application is not running in http2 mode or the message
 not being built as a http2 message, then some of these pseudo headers will not be available to the
 application and must be derived from a URL.
 
+#### @method
+
+Methods are case-sensitive. This library signs the method as you give it, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`,
+`POST` and `PUT` are always signed in uppercase, as `fetch()` sends them. Give any other method in the case that is sent.
+For example, Node.js' `http.request()` sends `patch` as `PATCH`, so sign it as `PATCH`.
+
 #### @request-target
 
 The [`@request-target`](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-message-signatures#section-2.2.5)
@@ -228,6 +234,8 @@ components you rely on. With `httpbis.verifyMessage()`, component parameters are
 - `content-digest` requires the whole `Content-Digest` field of the message you are verifying.
 - `content-digest;req` requires the `Content-Digest` field of the request, when you are verifying a response.
 - `content-digest;key="sha-256"` requires only the `sha-256` member of the field.
+- `content-digest;sf` requires the parsed value of the field. It does not satisfy `content-digest`, because parsing keeps
+  only the last of any repeated keys, so the field can be changed without changing the signed value.
 
 ### Verifying a response with request components
 

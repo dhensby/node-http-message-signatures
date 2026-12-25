@@ -27,7 +27,9 @@ export interface NodeSigningKey extends SigningKey {
 /**
  * A verifier that uses Node.js crypto. It accepts any bytes
  */
-export type NodeVerifier = (data: Uint8Array, signature: Uint8Array, parameters?: SignatureParameters) => Promise<boolean | null>;
+export type NodeVerifier = ((data: Uint8Array, signature: Uint8Array, parameters?: SignatureParameters) => Promise<boolean | null>) & {
+    alg: Algorithm;
+};
 
 /**
  * The salt length, in bytes, that RFC 9421 section 3.3.1 requires for `rsa-pss-sha512`.
