@@ -197,6 +197,28 @@ function createMySigner() {
 }
 ```
 
+### Signing and verifying fetch messages
+
+`signMessage()` and `verifyMessage()` accept a fetch `Request` or `Response`, or a plain object with a `Headers` object as
+its `headers`. Signing returns the same kind of message:
+
+```js
+const request = new Request('https://example.com/', { method: 'POST', body: 'hello' });
+const signedRequest = await httpbis.signMessage({ key, fields: ['@method', '@target-uri'] }, request);
+await fetch(signedRequest);
+```
+
+- A signed `Request` takes over the body, so you can't read the body of the original or send it. A signed `Response` shares
+  its body with the original, so read or send only the signed one. To keep the original, sign a `clone()` of it.
+- A `Request` with the `no-cors` mode can't be signed, because browsers leave out the signature headers.
+- A signed `Response` has an empty `url`, `redirected` is `false` and `type` is `default`, because the `Response`
+  constructor can't set them.
+- A `Request` with the `navigate` mode, which a service worker can receive, becomes a `same-origin` one. This happens
+  whenever a navigation request is copied with changes.
+- Properties that you added to a `Request` or `Response` yourself are not copied, and a `componentParser` does not get them.
+- `Headers` joins repeated headers into one value, except for `Set-Cookie`. A `bs` component signs each value on its own, so
+  a signature that covers a repeated header with `bs` does not verify if the message has a `Headers` object.
+
 ### Verifying a request
 
 Verifying a message requires that there is a key-store that can be used to look-up keys based on the signature parameters,

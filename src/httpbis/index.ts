@@ -16,7 +16,9 @@ import {
 import { Dictionary, parseHeader, quoteString } from '../structured-header';
 import {
     Request,
+    RequestLike,
     Response,
+    ResponseLike,
     SignatureParameters,
     SignConfig,
     VerifyConfig,
@@ -30,6 +32,7 @@ import {
     UnsupportedAlgorithmError,
 } from '../errors';
 import { encodeBase64, encodeText, toArrayBuffer } from '../bytes';
+import { addHeaders, toPlainMessage } from '../messages';
 import { checkSignature } from '../verify';
 
 /**
@@ -374,15 +377,16 @@ function lowerCaseComponentName(field: string): string {
     return serializeItem([name.toLowerCase(), params]);
 }
 
-export async function signMessage<T extends Response = Response, U extends Request = Request>(config: SignConfig, res: T, req?: U): Promise<T>;
-export async function signMessage<T extends Request = Request>(config: SignConfig, req: T): Promise<T>;
+export async function signMessage<T extends ResponseLike = Response, U extends RequestLike = Request>(config: SignConfig, res: T, req?: U): Promise<T>;
+export async function signMessage<T extends RequestLike = Request>(config: SignConfig, req: T): Promise<T>;
 
-export async function signMessage<T extends Request | Response = Request | Response, U extends Request = Request>(config: SignConfig, message: T, req?: U): Promise<T> {
+export async function signMessage<T extends RequestLike | ResponseLike = Request | Response, U extends RequestLike = Request>(config: SignConfig, message: T, req?: U): Promise<T> {
+    const plainMessage = toPlainMessage(message);
     const signingParameters = createSigningParameters(config);
     const signatureBase = createSignatureBase({
         fields: (config.fields ?? []).map(lowerCaseComponentName),
         componentParser: config.componentParser,
-    }, message as Response, req);
+    }, plainMessage as Response, req && toPlainMessage(req));
     const signatureInput = serializeList([
         [
             signatureBase.map(([item]) => parseItem(item)),
@@ -393,10 +397,8 @@ export async function signMessage<T extends Request | Response = Request | Respo
     const base = formatSignatureBase(signatureBase);
     // call sign
     const signature = await config.key.sign(encodeText(base));
-    return {
-        ...message,
-        headers: augmentHeaders({ ...message.headers }, signature, signatureInput, config.name),
-    };
+    const headers = Object.entries(augmentHeaders(plainMessage.headers, signature, signatureInput, config.name));
+    return addHeaders(message, Object.fromEntries(headers.filter(([name]) => ['signature', 'signature-input'].includes(name.toLowerCase()))));
 }
 
 /**
@@ -470,10 +472,12 @@ function coversField([components]: InnerList, requiredField: string, message: Re
     });
 }
 
-export async function verifyMessage(config: VerifyConfig, response: Response, request?: Request): Promise<boolean | null>;
-export async function verifyMessage(config: VerifyConfig, request: Request): Promise<boolean | null>;
+export async function verifyMessage(config: VerifyConfig, response: ResponseLike, request?: RequestLike): Promise<boolean | null>;
+export async function verifyMessage(config: VerifyConfig, request: RequestLike): Promise<boolean | null>;
 
-export async function verifyMessage(config: VerifyConfig, message: Request | Response, req?: Request): Promise<boolean | null> {
+export async function verifyMessage(config: VerifyConfig, messageLike: RequestLike | ResponseLike, reqLike?: RequestLike): Promise<boolean | null> {
+    const message = toPlainMessage(messageLike);
+    const req = reqLike && toPlainMessage(reqLike);
     const { signatures, signatureInputs } = Object.entries(message.headers).reduce<{ signatures?: DictionaryType; signatureInputs?: DictionaryType }>((accum, [name, value]) => {
         switch (name.toLowerCase()) {
             case 'signature':

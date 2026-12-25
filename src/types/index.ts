@@ -10,6 +10,31 @@ export interface Response {
 }
 
 /**
+ * A fetch `Headers` object. Signing makes a copy by passing it to its own constructor
+ */
+export interface HeadersLike {
+    forEach(callback: (value: string, name: string) => void): void;
+    set(name: string, value: string): void;
+}
+
+/**
+ * A request to sign or verify: a plain object, or a fetch `Request`
+ */
+export interface RequestLike {
+    method: string;
+    url: string | URL;
+    headers: Request['headers'] | HeadersLike;
+}
+
+/**
+ * A response to sign or verify: a plain object, or a fetch `Response`
+ */
+export interface ResponseLike {
+    status: number;
+    headers: Response['headers'] | HeadersLike;
+}
+
+/**
  * Signs the data and returns the signature bytes. A Node.js `Buffer` is a `Uint8Array`, so it can be returned as it is.
  *
  * The data is typed as `Uint8Array<ArrayBuffer>` so that it can be passed to Web Crypto.
@@ -107,6 +132,9 @@ export const defaultParams = [
  * This can be useful in circumstances where the application has agreed a specific standard or way
  * of extracting components from messages and/or when new components are added to the specification
  * but not yet supported by the library.
+ *
+ * The message always has plain headers. For a fetch `Request` or `Response`, it is a plain object with only
+ * the headers and the `method` and `url`, or the `status`.
  *
  * Return null to defer to internal logic
  */
