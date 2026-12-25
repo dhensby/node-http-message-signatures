@@ -31,6 +31,15 @@ import {
 } from '../errors';
 import { checkSignature } from '../verify';
 
+/**
+ * Methods are case sensitive (RFC 9421 section 2.2.1), so the case is not changed. The exceptions are
+ * the methods that `fetch()` sends in uppercase whatever case they are given in
+ */
+function normaliseMethod(method: string): string {
+    const upperCased = method.toUpperCase();
+    return ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT'].includes(upperCased) ? upperCased : method;
+}
+
 export function deriveComponent(component: string, params: Map<string, string | number | boolean>, res: Response, req?: Request): string[];
 export function deriveComponent(component: string, params: Map<string, string | number | boolean>, req: Request): string[];
 
@@ -51,7 +60,7 @@ export function deriveComponent(component: string, params: Map<string, string | 
             if (!isRequest(context)) {
                 throw new Error('Cannot derive @method from response');
             }
-            return [context.method.toUpperCase()];
+            return [normaliseMethod(context.method)];
         case '@target-uri': {
             if (!isRequest(context)) {
                 throw new Error('Cannot derive @target-uri on response');

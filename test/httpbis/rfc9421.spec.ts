@@ -41,4 +41,17 @@ describe('httpbis RFC 9421 rules', () => {
             expect(await verify(await signRaw('"Content-Type": text/plain', '("Content-Type")'))).to.equal(true);
         });
     });
+
+    describe('@method', () => {
+        it('keeps the case of the method', () => {
+            ['PATCH', 'patch', 'Custom'].forEach((method) => {
+                expect(httpbis.deriveComponent('@method', new Map(), { ...request, method })).to.deep.equal([method]);
+            });
+        });
+        it('uses uppercase for the methods that fetch() sends in uppercase', () => {
+            ['delete', 'get', 'head', 'options', 'Post', 'put'].forEach((method) => {
+                expect(httpbis.deriveComponent('@method', new Map(), { ...request, method })).to.deep.equal([method.toUpperCase()]);
+            });
+        });
+    });
 });
