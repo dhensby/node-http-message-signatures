@@ -79,12 +79,39 @@ a complete HTTP Message validator.
 ## Using the library without Node.js
 
 The main entry point includes `createSigner()` and `createVerifier()`, which need Node.js crypto. In browsers and other
-runtimes, import `http-message-signatures/core` instead. It has all the other named exports, and works with
-[your own signer](#signing-with-your-own-signer) and [verifier](#verifying-with-your-own-verifier).
+runtimes, import `http-message-signatures/core` instead. It has all the other named exports. Use it with
+[Web Crypto keys](#using-web-crypto-keys), or [your own signer](#signing-with-your-own-signer) and
+[verifier](#verifying-with-your-own-verifier).
 
 ```js
 import { httpbis } from 'http-message-signatures/core';
 ```
+
+### Using Web Crypto keys
+
+`createWebCryptoSigner()` and `createWebCryptoVerifier()` use a Web Crypto `CryptoKey`. The signature algorithm comes from
+the key:
+
+```js
+import { createWebCryptoSigner, createWebCryptoVerifier, httpbis } from 'http-message-signatures/core';
+
+const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']);
+
+const signed = await httpbis.signMessage({
+    key: createWebCryptoSigner(privateKey, { id: 'my-key-id' }),
+    fields: ['@method', '@target-uri'],
+}, { method: 'GET', url: 'https://example.com/', headers: {} });
+
+const verified = await httpbis.verifyMessage({
+    keyLookup: async ({ keyid }) => keyid === 'my-key-id' ? { verify: createWebCryptoVerifier(publicKey) } : null,
+}, signed);
+```
+
+They support Ed25519, ECDSA (P-256 and P-384), RSA-PSS with SHA-512, RSASSA-PKCS1-v1_5 with SHA-256 and HMAC with SHA-256.
+Node.js 16 and 18 have no global `crypto`, so pass `webcrypto.subtle` from `node:crypto` as the `subtle` option.
+
+`createWebCryptoVerifier()` accepts `rsa-pss-sha512` signatures only if they have the 64 byte salt that RFC 9421 requires.
+Releases of this library up to 1.1.2 signed with a longer salt. `createVerifier()` accepts those signatures.
 
 ## Upgrading from v1
 

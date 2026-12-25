@@ -17,7 +17,7 @@ export interface Response {
 export type Signer = (data: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>;
 export type Verifier = ((data: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, parameters?: SignatureParameters) => Promise<boolean | null>) & {
     /**
-     * The algorithm that the verifier uses. `createVerifier()` sets it
+     * The algorithm that the verifier uses. `createVerifier()` and `createWebCryptoVerifier()` set it
      */
     alg?: Algorithm;
 };
@@ -48,7 +48,7 @@ export interface VerifyingKey {
     /**
      * The supported algorithms for this key. `httpbis.verifyMessage()` rejects a signature with a
      * different `alg` parameter
-     * Default: the algorithm of the verifier, if `createVerifier()` made it, otherwise any algorithm
+     * Default: the algorithm of the verifier, if this library made it, otherwise any algorithm
      */
     algs?: Algorithm[];
     /**
