@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { httpbis, createSigner, createVerifier, Request, VerifyConfig, VerifyingKey } from '../../src';
+import { httpbis, createSigner, createVerifier, Request, UnsupportedAlgorithmError, VerifyConfig, VerifyingKey } from '../../src';
 
 describe('httpbis RFC 9421 rules', () => {
     const key = createSigner('secret', 'hmac-sha256', 'key');
@@ -75,6 +75,26 @@ describe('httpbis RFC 9421 rules', () => {
             const signed = await signRaw('"@query-param";name="a": 1\n"@query-param";name="a": 3', '("@query-param";name="a")');
             const error = await rejection(verify({ ...signed, url: repeated.url }));
             expect(error.message).to.equal('Query parameter "a" occurs more than once');
+        });
+    });
+
+    describe('alg', () => {
+        it('rejects an alg that is not the algorithm of the verifier', async () => {
+            const signed = await httpbis.signMessage({ key, paramValues: { alg: 'ed25519' } }, request);
+            expect(await rejection(verify(signed))).to.be.instanceOf(UnsupportedAlgorithmError);
+        });
+        it('accepts the algorithm of the verifier, or no alg', async () => {
+            expect(await verify(await httpbis.signMessage({ key }, request))).to.equal(true);
+            expect(await verify(await httpbis.signMessage({ key, params: ['created'] }, request))).to.equal(true);
+        });
+        it('uses the algs of the key if it has them', async () => {
+            const signed = await httpbis.signMessage({ key, paramValues: { alg: 'custom' } }, request);
+            expect(await verify(signed, { algs: ['custom'] })).to.equal(true);
+        });
+        it('does not check the alg if the algorithm of the verifier is not known', async () => {
+            const signed = await httpbis.signMessage({ key, paramValues: { alg: 'custom' } }, request);
+            const verifier = createVerifier('secret', 'hmac-sha256');
+            expect(await verify(signed, { verify: async (data, signature) => verifier(data, signature) })).to.equal(true);
         });
     });
 });

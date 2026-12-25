@@ -521,7 +521,9 @@ export async function verifyMessage(config: VerifyConfig, message: Request | Res
         if (!key) {
             return null;
         }
-        if (input[1].has('alg') && key.algs?.includes(input[1].get('alg') as string) === false) {
+        // without `algs`, the only algorithm is the one that `createVerifier()` was given, if it made the verifier
+        const algs = key.algs ?? (key.verify.alg ? [key.verify.alg] : undefined);
+        if (input[1].has('alg') && algs?.includes(input[1].get('alg') as string) === false) {
             throw new UnsupportedAlgorithmError('Unsupported key algorithm');
         }
         if (!isInnerList(input)) {

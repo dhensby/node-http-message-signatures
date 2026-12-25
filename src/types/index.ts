@@ -10,7 +10,12 @@ export interface Response {
 }
 
 export type Signer = (data: Buffer) => Promise<Buffer>;
-export type Verifier = (data: Buffer, signature: Buffer, parameters?: SignatureParameters) => Promise<boolean | null>;
+export type Verifier = ((data: Buffer, signature: Buffer, parameters?: SignatureParameters) => Promise<boolean | null>) & {
+    /**
+     * The algorithm that the verifier uses. `createVerifier()` sets it
+     */
+    alg?: Algorithm;
+};
 export type VerifierFinder = (parameters: SignatureParameters) => Promise<VerifyingKey | null>;
 
 export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | string;
@@ -36,7 +41,9 @@ export interface VerifyingKey {
      */
     id?: string;
     /**
-     * The supported algorithms for this key
+     * The supported algorithms for this key. `httpbis.verifyMessage()` rejects a signature with a
+     * different `alg` parameter
+     * Default: the algorithm of the verifier, if `createVerifier()` made it, otherwise any algorithm
      */
     algs?: Algorithm[];
     /**
