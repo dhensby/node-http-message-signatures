@@ -181,12 +181,12 @@ export function extractHeader(header: string, params: Map<string, string | numbe
     }
     if (params.has('bs')) {
         return [values.map((val) => {
-            const encoded = Buffer.from(val.trim().replace(/\n\s*/gm, ' '));
+            const encoded = Buffer.from(val.trim().replace(/\r?\n\s*/gm, ' '));
             return `:${encoded.toString('base64')}:`
         }).join(', ')];
     }
     // raw encoding
-    return [values.map((val) => val.trim().replace(/\n\s*/gm, ' ')).join(', ')];
+    return [values.map((val) => val.trim().replace(/\r?\n\s*/gm, ' ')).join(', ')];
 }
 
 function normaliseParams(params: Parameters): Map<string, string | number | boolean> {

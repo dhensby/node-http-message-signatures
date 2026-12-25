@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { httpbis, createSigner, createVerifier, MalformedSignatureError, Request, UnsupportedAlgorithmError, VerifyConfig, VerifyingKey } from '../../src';
+import { cavage, httpbis, createSigner, createVerifier, MalformedSignatureError, Request, UnsupportedAlgorithmError, VerifyConfig, VerifyingKey } from '../../src';
 
 describe('httpbis RFC 9421 rules', () => {
     const key = createSigner('secret', 'hmac-sha256', 'key');
@@ -105,6 +105,15 @@ describe('httpbis RFC 9421 rules', () => {
                 const error = await rejection(verify(signed, {}, { maxAge: 60 }));
                 expect(error).to.be.instanceOf(MalformedSignatureError);
             });
+        });
+    });
+
+    describe('folded fields', () => {
+        const folded = { ...request, headers: { 'x-folded': 'one\r\n  two\r\n\tthree' } };
+        it('replaces CRLF line folding with a space', () => {
+            expect(httpbis.extractHeader('x-folded', new Map(), folded)).to.deep.equal(['one two three']);
+            expect(httpbis.extractHeader('x-folded', new Map([['bs', true]]), folded)).to.deep.equal([`:${Buffer.from('one two three').toString('base64')}:`]);
+            expect(cavage.extractHeader('x-folded', folded)).to.deep.equal(['one two three']);
         });
     });
 });
