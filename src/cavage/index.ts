@@ -177,7 +177,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
     // (expires) is signed as well, otherwise anyone could change or remove it. It is left out if there is no expires parameter
     const signatureBase = createSignatureBase(config.fields ?? ['@created', '@expires'], message, signingParameters);
     const base = formatSignatureBase(signatureBase);
-    // call sign
+    // call sign - custom signers may return a plain Uint8Array, whose toString() doesn't encode to base64
     const signature = await config.key.sign(Buffer.from(base));
     const headerNames = signatureBase.map(([key]) => key);
     // there is a somewhat deliberate and intentional deviation from spec here:
@@ -197,7 +197,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
             return `${name}="${value.toString()}"`
         }),
         `headers="${headerNames.join(' ')}"`,
-        `signature="${signature.toString('base64')}"`,
+        `signature="${Buffer.from(signature).toString('base64')}"`,
     ].join(',');
     return {
         ...message,
