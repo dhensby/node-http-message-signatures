@@ -1,8 +1,9 @@
 import { parseItem } from 'structured-headers';
-import { Algorithm, Request, Response, SignConfig, SignatureParameters, VerifyConfig, defaultParams, isRequest } from '../types';
+import { Algorithm, Request, RequestLike, Response, ResponseLike, SignConfig, SignatureParameters, VerifyConfig, defaultParams, isRequest } from '../types';
 import { quoteString } from '../structured-header';
 import { MalformedSignatureError, VerificationError } from '../errors';
 import { decodeBase64, encodeBase64, encodeText } from '../bytes';
+import { addHeaders, toPlainMessage } from '../messages';
 import { checkSignature } from '../verify';
 
 function mapCavageAlgorithm(alg: string): Algorithm {
@@ -171,12 +172,12 @@ export function createSignatureBase(fields: string[], message: Request | Respons
     }, []);
 }
 
-export async function signMessage<T extends Request | Response = Request | Response>(config: SignConfig, message: T): Promise<T> {
+export async function signMessage<T extends RequestLike | ResponseLike = Request | Response>(config: SignConfig, message: T): Promise<T> {
     const signingParameters = createSigningParameters(config);
     // NB: In spec versions 11 & 12 (the last 2), if no set of fields to sign has been provided, the default should be (created)
     // other versions relied on the Date header - perhaps this should be configurable
     // (expires) is signed as well, otherwise anyone could change or remove it. It is left out if there is no expires parameter
-    const signatureBase = createSignatureBase(config.fields ?? ['@created', '@expires'], message, signingParameters);
+    const signatureBase = createSignatureBase(config.fields ?? ['@created', '@expires'], toPlainMessage(message), signingParameters);
     const base = formatSignatureBase(signatureBase);
     // call sign
     const signature = await config.key.sign(encodeText(base));
@@ -200,13 +201,7 @@ export async function signMessage<T extends Request | Response = Request | Respo
         `headers="${headerNames.join(' ')}"`,
         `signature="${encodeBase64(signature)}"`,
     ].join(',');
-    return {
-        ...message,
-        headers: {
-            ...message.headers,
-            Signature: header,
-        },
-    };
+    return addHeaders(message, { Signature: header });
 }
 
 /**
@@ -223,7 +218,8 @@ function getSignedCreationTime(parsedHeader: Map<string, string | number>, baseP
     return Number.isNaN(time) ? null : Math.floor(time / 1000);
 }
 
-export async function verifyMessage(config: VerifyConfig, message: Request | Response): Promise<boolean | null> {
+export async function verifyMessage(config: VerifyConfig, messageLike: RequestLike | ResponseLike): Promise<boolean | null> {
+    const message = toPlainMessage(messageLike);
     const header = Object.entries(message.headers).find(([name]) => name.toLowerCase() === 'signature');
     if (!header) {
         return null;

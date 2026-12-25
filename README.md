@@ -79,12 +79,39 @@ a complete HTTP Message validator.
 ## Using the library without Node.js
 
 The main entry point includes `createSigner()` and `createVerifier()`, which need Node.js crypto. In browsers and other
-runtimes, import `http-message-signatures/core` instead. It has all the other named exports, and works with
-[your own signer](#signing-with-your-own-signer) and [verifier](#verifying-with-your-own-verifier).
+runtimes, import `http-message-signatures/core` instead. It has all the other named exports. Use it with
+[Web Crypto keys](#using-web-crypto-keys), or [your own signer](#signing-with-your-own-signer) and
+[verifier](#verifying-with-your-own-verifier).
 
 ```js
 import { httpbis } from 'http-message-signatures/core';
 ```
+
+### Using Web Crypto keys
+
+`createWebCryptoSigner()` and `createWebCryptoVerifier()` use a Web Crypto `CryptoKey`. The signature algorithm comes from
+the key:
+
+```js
+import { createWebCryptoSigner, createWebCryptoVerifier, httpbis } from 'http-message-signatures/core';
+
+const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']);
+
+const signed = await httpbis.signMessage({
+    key: createWebCryptoSigner(privateKey, { id: 'my-key-id' }),
+    fields: ['@method', '@target-uri'],
+}, { method: 'GET', url: 'https://example.com/', headers: {} });
+
+const verified = await httpbis.verifyMessage({
+    keyLookup: async ({ keyid }) => keyid === 'my-key-id' ? { verify: createWebCryptoVerifier(publicKey) } : null,
+}, signed);
+```
+
+They support Ed25519, ECDSA (P-256 and P-384), RSA-PSS with SHA-512, RSASSA-PKCS1-v1_5 with SHA-256 and HMAC with SHA-256.
+Node.js 16 and 18 have no global `crypto`, so pass `webcrypto.subtle` from `node:crypto` as the `subtle` option.
+
+`createWebCryptoVerifier()` accepts `rsa-pss-sha512` signatures only if they have the 64 byte salt that RFC 9421 requires.
+Releases of this library up to 1.1.2 signed with a longer salt. `createVerifier()` accepts those signatures.
 
 ## Upgrading from v1
 
@@ -170,6 +197,28 @@ function createMySigner() {
 }
 ```
 
+### Signing and verifying fetch messages
+
+`signMessage()` and `verifyMessage()` accept a fetch `Request` or `Response`, or a plain object with a `Headers` object as
+its `headers`. Signing returns the same kind of message:
+
+```js
+const request = new Request('https://example.com/', { method: 'POST', body: 'hello' });
+const signedRequest = await httpbis.signMessage({ key, fields: ['@method', '@target-uri'] }, request);
+await fetch(signedRequest);
+```
+
+- A signed `Request` takes over the body, so you can't read the body of the original or send it. A signed `Response` shares
+  its body with the original, so read or send only the signed one. To keep the original, sign a `clone()` of it.
+- A `Request` with the `no-cors` mode can't be signed, because browsers leave out the signature headers.
+- A signed `Response` has an empty `url`, `redirected` is `false` and `type` is `default`, because the `Response`
+  constructor can't set them.
+- A `Request` with the `navigate` mode, which a service worker can receive, becomes a `same-origin` one. This happens
+  whenever a navigation request is copied with changes.
+- Properties that you added to a `Request` or `Response` yourself are not copied, and a `componentParser` does not get them.
+- `Headers` joins repeated headers into one value, except for `Set-Cookie`. A `bs` component signs each value on its own, so
+  a signature that covers a repeated header with `bs` does not verify if the message has a `Headers` object.
+
 ### Verifying a request
 
 Verifying a message requires that there is a key-store that can be used to look-up keys based on the signature parameters,
@@ -220,11 +269,38 @@ signature to be valid. If verification does not pass, the order of the signature
 of the first unacceptable signature is thrown, otherwise `false` is returned if a signature failed to verify, otherwise
 `null` is returned.
 
+`all: true` does not detect a signature that was removed from the message, because the others are still valid. If you
+expect more than one signature, [check which signatures were verified](#finding-out-what-was-verified).
+
 `cavage.verifyMessage()` resolves to the same values, but it does not throw an error when a signature is not acceptable.
 It resolves to `false` instead, for example when the signature has expired, does not have a required parameter or field,
 or uses an algorithm that the key does not allow. It checks the signature times and the required parameters and fields
 before it looks up the key, so a signature that fails these checks resolves to `false` even if no key is found. It
 throws a `MalformedSignatureError` if the `Signature` header has no signature value or repeats a parameter.
+
+#### Finding out what was verified
+
+`httpbis.verifySignatures()` takes the same arguments as `httpbis.verifyMessage()`, and returns the signatures that
+verified:
+
+```js
+const signatures = await httpbis.verifySignatures(config, request);
+
+for (const signature of signatures) {
+    signature.label; // 'sig'
+    signature.key; // the object that `keyLookup` returned
+    signature.alg; // the algorithm of the key, if the key tells
+    signature.params; // { keyid: 'my-key-id', created: Date, ... }
+    signature.components; // [{ name: '@method', params: {} }, ...]
+}
+```
+
+It never returns an empty list. It throws an error in every case where `verifyMessage()` does not return `true`:
+`MissingSignatureError` if there are no signatures, `InvalidSignatureError` if a signature does not match the message, and
+`UnknownKeyError` if there is no key.
+
+If you expect signatures from more than one key, check that each key is in the result. Use `key` for this, not `label`,
+because labels are not signed. Use `alg` instead of `params.alg`, which is only what the signature says.
 
 #### Requiring fields to be signed
 

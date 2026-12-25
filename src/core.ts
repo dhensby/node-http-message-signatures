@@ -7,5 +7,6 @@
  */
 export * from './types';
 export * from './errors';
+export * from './webcrypto';
 export * as httpbis from './httpbis';
 export * as cavage from './cavage';

@@ -78,6 +78,17 @@ describe('httpbis RFC 9421 rules', () => {
         });
     });
 
+    describe('component parser', () => {
+        it('does not sign or verify a component that the parser gives no value for', async () => {
+            const componentParser = () => [];
+            const message = 'The component parser returned no value for "content-type"';
+            const signing = httpbis.signMessage({ key, fields: ['content-type'], componentParser }, request);
+            expect((await rejection(signing)).message).to.equal(message);
+            const signed = await signRaw('', '("content-type")');
+            expect((await rejection(verify(signed, {}, { componentParser }))).message).to.equal(message);
+        });
+    });
+
     describe('alg', () => {
         it('rejects an alg that is not the algorithm of the verifier', async () => {
             const signed = await httpbis.signMessage({ key, paramValues: { alg: 'ed25519' } }, request);
