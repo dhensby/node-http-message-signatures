@@ -136,7 +136,7 @@ export const defaultParams = [
  * The message always has plain headers. For a fetch `Request` or `Response`, it is a plain object with only
  * the headers and the `method` and `url`, or the `status`.
  *
- * Return null to defer to internal logic
+ * Return null to defer to internal logic. An empty array is an error
  */
 export type ComponentParser = (name: string, params: Map<string, string | number | boolean>, message: Request | Response, req?: Request) => string[] | null;
 

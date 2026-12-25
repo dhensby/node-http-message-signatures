@@ -260,6 +260,10 @@ export function createSignatureBase(config: CommonConfig & { fields: string[] },
             let value: string[] | null = null;
             if (config.componentParser) {
                 value = config.componentParser(lcFieldName, fieldParams, res, req) ?? null;
+                // without a value, the component would be listed as signed but would not be in the signature base
+                if (value?.length === 0) {
+                    throw new Error(`The component parser returned no value for ${componentId}`);
+                }
             }
             if (value === null) {
                 assertSupportedParams(lcFieldName, fieldParams);
