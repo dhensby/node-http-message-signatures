@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-alpha.2](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.1...v2.0.0-alpha.2) (2026-12-25)
+
+### Bug Fixes
+
+* **httpbis:** do not accept the sf form of a field for the plain field ([fff980c](https://github.com/dhensby/node-http-message-signatures/commit/fff980c918a3230b51b582fdd912469beef7ef43))
+* **httpbis:** do not change custom or PATCH methods to uppercase when signing ([2acbe4d](https://github.com/dhensby/node-http-message-signatures/commit/2acbe4d128703ea6c73c5b4c329f2b245631f281))
+* **httpbis:** reject a signature alg that differs from the verifier algorithm ([6b7bc11](https://github.com/dhensby/node-http-message-signatures/commit/6b7bc11aba253ff1589c76b35cc674de1010cfc4))
+* **httpbis:** reject query parameters that occur more than once ([ed55049](https://github.com/dhensby/node-http-message-signatures/commit/ed55049b93462f716954afe5777dbba5b881c057))
+* **httpbis:** sign component names in lowercase ([236bb49](https://github.com/dhensby/node-http-message-signatures/commit/236bb49769c594b760734737ea0ae4b953cbc30a))
+* reject created and expires values that are not integers ([8e0049c](https://github.com/dhensby/node-http-message-signatures/commit/8e0049cd686c7a1a8dfc058a8375ac8721f86f8b))
+* replace line folding that uses CRLF with a single space ([d25f994](https://github.com/dhensby/node-http-message-signatures/commit/d25f994ccc03948c9327f6a6dca6dc78eddebb50))
+
 ## [2.0.0-alpha.1](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.4...v2.0.0-alpha.1) (2026-12-24)
 
 ### ⚠ BREAKING CHANGES
