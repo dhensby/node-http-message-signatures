@@ -360,6 +360,16 @@ describe('cavage', () => {
                     'content-length: 18',
                 ));
             });
+            it('encodes a signature that is a plain Uint8Array', async () => {
+                // a view into a larger buffer, only the viewed bytes are the signature
+                const signature = new Uint8Array([0, 1, 2, 255, 0]).subarray(1, 4);
+                const signed = await cavage.signMessage({
+                    key: { sign: stub().resolves(signature) },
+                    fields: ['host'],
+                    params: [],
+                }, request);
+                expect(signed.headers).to.have.property('Signature', 'headers="host",signature="AQL/"');
+            });
         });
         describe('responses', () => {
             const response: Response = {
