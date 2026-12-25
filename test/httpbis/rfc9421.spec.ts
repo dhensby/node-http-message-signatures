@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { httpbis, createSigner, createVerifier, Request, UnsupportedAlgorithmError, VerifyConfig, VerifyingKey } from '../../src';
+import { httpbis, createSigner, createVerifier, MalformedSignatureError, Request, UnsupportedAlgorithmError, VerifyConfig, VerifyingKey } from '../../src';
 
 describe('httpbis RFC 9421 rules', () => {
     const key = createSigner('secret', 'hmac-sha256', 'key');
@@ -95,6 +95,16 @@ describe('httpbis RFC 9421 rules', () => {
             const signed = await httpbis.signMessage({ key, paramValues: { alg: 'custom' } }, request);
             const verifier = createVerifier('secret', 'hmac-sha256');
             expect(await verify(signed, { verify: async (data, signature) => verifier(data, signature) })).to.equal(true);
+        });
+    });
+
+    describe('created and expires', () => {
+        ['created="abc"', 'created=abc', 'created=1.5', 'created=?1', 'created=@1618884473', 'expires="abc"', 'expires=:AAAA:'].forEach((param) => {
+            it(`rejects ${param}`, async () => {
+                const signed = await signRaw('"content-type": text/plain', `("content-type");${param}`);
+                const error = await rejection(verify(signed, {}, { maxAge: 60 }));
+                expect(error).to.be.instanceOf(MalformedSignatureError);
+            });
         });
     });
 });
