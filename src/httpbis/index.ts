@@ -350,13 +350,22 @@ export function augmentHeaders(headers: Record<string, string | string[]>, signa
     };
 }
 
+/**
+ * RFC 9421 section 2.1 requires component names in lowercase. This is only for signing: a signature
+ * that was made with another case is still verified with the names that it has
+ */
+function lowerCaseComponentName(field: string): string {
+    const [name, params] = parseItem(quoteString(field)) as [string, Parameters];
+    return serializeItem([name.toLowerCase(), params]);
+}
+
 export async function signMessage<T extends Response = Response, U extends Request = Request>(config: SignConfig, res: T, req?: U): Promise<T>;
 export async function signMessage<T extends Request = Request>(config: SignConfig, req: T): Promise<T>;
 
 export async function signMessage<T extends Request | Response = Request | Response, U extends Request = Request>(config: SignConfig, message: T, req?: U): Promise<T> {
     const signingParameters = createSigningParameters(config);
     const signatureBase = createSignatureBase({
-        fields: config.fields ?? [],
+        fields: (config.fields ?? []).map(lowerCaseComponentName),
         componentParser: config.componentParser,
     }, message as Response, req);
     const signatureInput = serializeList([
