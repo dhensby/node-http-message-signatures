@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0-alpha.4](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.3...v2.0.0-alpha.4) (2026-12-25)
+
+### Bug Fixes
+
+* **cavage:** encode signatures returned as a plain Uint8Array ([7dea7ca](https://github.com/dhensby/node-http-message-signatures/commit/7dea7caaafcce15f92d708a9f81eac8981d585b4))
+
 ## [2.0.0-alpha.3](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.2...v2.0.0-alpha.3) (2026-12-25)
 
 ### Features
