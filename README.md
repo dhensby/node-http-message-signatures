@@ -269,11 +269,38 @@ signature to be valid. If verification does not pass, the order of the signature
 of the first unacceptable signature is thrown, otherwise `false` is returned if a signature failed to verify, otherwise
 `null` is returned.
 
+`all: true` does not detect a signature that was removed from the message, because the others are still valid. If you
+expect more than one signature, [check which signatures were verified](#finding-out-what-was-verified).
+
 `cavage.verifyMessage()` resolves to the same values, but it does not throw an error when a signature is not acceptable.
 It resolves to `false` instead, for example when the signature has expired, does not have a required parameter or field,
 or uses an algorithm that the key does not allow. It checks the signature times and the required parameters and fields
 before it looks up the key, so a signature that fails these checks resolves to `false` even if no key is found. It
 throws a `MalformedSignatureError` if the `Signature` header has no signature value or repeats a parameter.
+
+#### Finding out what was verified
+
+`httpbis.verifySignatures()` takes the same arguments as `httpbis.verifyMessage()`, and returns the signatures that
+verified:
+
+```js
+const signatures = await httpbis.verifySignatures(config, request);
+
+for (const signature of signatures) {
+    signature.label; // 'sig'
+    signature.key; // the object that `keyLookup` returned
+    signature.alg; // the algorithm of the key, if the key tells
+    signature.params; // { keyid: 'my-key-id', created: Date, ... }
+    signature.components; // [{ name: '@method', params: {} }, ...]
+}
+```
+
+It never returns an empty list. It throws an error in every case where `verifyMessage()` does not return `true`:
+`MissingSignatureError` if there are no signatures, `InvalidSignatureError` if a signature does not match the message, and
+`UnknownKeyError` if there is no key.
+
+If you expect signatures from more than one key, check that each key is in the result. Use `key` for this, not `label`,
+because labels are not signed. Use `alg` instead of `params.alg`, which is only what the signature says.
 
 #### Requiring fields to be signed
 

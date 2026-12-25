@@ -1,5 +1,7 @@
 export { ExpiredError } from './expired-error';
+export { InvalidSignatureError } from './invalid-signature-error';
 export { MalformedSignatureError } from './malformed-signature-error';
+export { MissingSignatureError } from './missing-signature-error';
 export { UnacceptableSignatureError } from './unacceptable-signature-error';
 export { UnknownAlgorithmError } from './unknown-algorithm-error';
 export { UnknownKeyError } from './unknown-key-error';

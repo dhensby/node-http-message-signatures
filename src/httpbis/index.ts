@@ -21,15 +21,20 @@ import {
     ResponseLike,
     SignatureParameters,
     SignConfig,
+    VerifiedSignature,
     VerifyConfig,
+    VerifyingKey,
     defaultParams,
     isRequest,
     CommonConfig,
 } from '../types';
 import {
+    InvalidSignatureError,
     MalformedSignatureError,
+    MissingSignatureError,
     UnknownKeyError,
     UnsupportedAlgorithmError,
+    VerificationError,
 } from '../errors';
 import { encodeBase64, encodeText, toArrayBuffer } from '../bytes';
 import { addHeaders, toPlainMessage } from '../messages';
@@ -472,10 +477,31 @@ function coversField([components]: InnerList, requiredField: string, message: Re
     });
 }
 
-export async function verifyMessage(config: VerifyConfig, response: ResponseLike, request?: RequestLike): Promise<boolean | null>;
-export async function verifyMessage(config: VerifyConfig, request: RequestLike): Promise<boolean | null>;
+/**
+ * The result of checking one signature. `verified` is `null` if it could not be checked, because the key
+ * is unknown (there is no `key`) or the verifier could not tell
+ */
+interface SignatureResult<K extends VerifyingKey> {
+    verified: boolean | null;
+    label: string;
+    params: SignatureParameters;
+    input: InnerList;
+    key: K | null;
+}
 
-export async function verifyMessage(config: VerifyConfig, messageLike: RequestLike | ResponseLike, reqLike?: RequestLike): Promise<boolean | null> {
+interface VerificationResult<K extends VerifyingKey> {
+    /**
+     * `true` if the verification passes and `false` if a signature does not match. `null` if the result
+     * can't be determined
+     */
+    verified: boolean | null;
+    results: SignatureResult<K>[];
+}
+
+/**
+ * Check all of the signatures. Throws if the verification does not pass and a signature isn't acceptable
+ */
+async function checkSignatures<K extends VerifyingKey>(config: VerifyConfig<K>, messageLike: RequestLike | ResponseLike, reqLike?: RequestLike): Promise<VerificationResult<K>> {
     const message = toPlainMessage(messageLike);
     const req = reqLike && toPlainMessage(reqLike);
     const { signatures, signatureInputs } = Object.entries(message.headers).reduce<{ signatures?: DictionaryType; signatureInputs?: DictionaryType }>((accum, [name, value]) => {
@@ -494,17 +520,15 @@ export async function verifyMessage(config: VerifyConfig, messageLike: RequestLi
     }, {});
     // no signatures means an indeterminate result
     if (!signatures?.size && !signatureInputs?.size) {
-        return null;
+        return { verified: null, results: [] };
     }
     // a missing header means we can't verify the signatures
     if (!signatures?.size || !signatureInputs?.size) {
         throw new Error('Incomplete signature headers');
     }
     const now = Math.floor(Date.now() / 1000);
-    // check each signature on its own: a signature resolves to `true` or `false` once it has been
-    // verified, resolves to `null` if it can't be checked (an unknown key, or an indeterminate
-    // result from the verifier), or rejects if it isn't acceptable
-    const outcomes = await Promise.allSettled(Array.from(signatureInputs.entries()).map(async ([name, input]): Promise<boolean | null> => {
+    // check each signature on its own: it resolves to a result, or rejects if it isn't acceptable
+    const outcomes = await Promise.allSettled(Array.from(signatureInputs.entries()).map(async ([label, input]): Promise<SignatureResult<K>> => {
         const signatureParams: SignatureParameters = Array.from(input[1].entries()).reduce((params, [key, value]) => {
             if (value instanceof ArrayBuffer) {
                 Object.assign(params, {
@@ -531,7 +555,7 @@ export async function verifyMessage(config: VerifyConfig, messageLike: RequestLi
             throw new UnknownKeyError('Unknown key');
         }
         if (!key) {
-            return null;
+            return { verified: null, label, params: signatureParams, input: input as InnerList, key: null };
         }
         // without `algs`, the only algorithm is the one that `createVerifier()` was given, if it made the verifier
         const algs = key.algs ?? (key.verify.alg ? [key.verify.alg] : undefined);
@@ -555,20 +579,21 @@ export async function verifyMessage(config: VerifyConfig, messageLike: RequestLi
         const signingBase = createSignatureBase({ fields, componentParser: config.componentParser }, message as Response, req);
         signingBase.push(['"@signature-params"', [serializeList([input])]]);
         const base = formatSignatureBase(signingBase);
-        const signature = signatures.get(name);
+        const signature = signatures.get(label);
         if (!signature) {
             throw new MalformedSignatureError('No corresponding signature for input');
         }
         if (!(signature[0] instanceof ArrayBuffer)) {
             throw new MalformedSignatureError('Malformed signature');
         }
-        return key.verify(encodeText(base), new Uint8Array(signature[0]), signatureParams);
+        const verified = await key.verify(encodeText(base), new Uint8Array(signature[0]), signatureParams);
+        return { verified, label, params: signatureParams, input, key };
     }));
     const results = outcomes.flatMap((outcome) => outcome.status === 'fulfilled' ? [outcome.value] : []);
-    const verified = results.filter((result) => result === true).length;
+    const verified = results.filter((result) => result.verified === true).length;
     // with `all`, every signature must verify; otherwise one valid signature is enough
     if (config.all ? verified === outcomes.length : verified > 0) {
-        return true;
+        return { verified: true, results };
     }
     // the order of the signatures does not change the outcome: an error (the first in the header)
     // comes before a signature that failed to verify, which comes before an indeterminate result
@@ -576,5 +601,59 @@ export async function verifyMessage(config: VerifyConfig, messageLike: RequestLi
     if (rejected) {
         throw rejected.reason;
     }
-    return results.includes(false) ? false : null;
+    return { verified: results.some((result) => result.verified === false) ? false : null, results };
+}
+
+export async function verifyMessage(config: VerifyConfig, response: ResponseLike, request?: RequestLike): Promise<boolean | null>;
+export async function verifyMessage(config: VerifyConfig, request: RequestLike): Promise<boolean | null>;
+
+export async function verifyMessage(config: VerifyConfig, message: RequestLike | ResponseLike, req?: RequestLike): Promise<boolean | null> {
+    const { verified } = await checkSignatures(config, message, req);
+    return verified;
+}
+
+/**
+ * Verify a message in the same way as `verifyMessage()`, and return the signatures that verified. There is
+ * always at least one: this throws an error in every case where `verifyMessage()` does not return `true`.
+ *
+ * Throws the same errors as `verifyMessage()`, and also:
+ * - `MissingSignatureError` if the message has no signatures
+ * - `InvalidSignatureError` if a signature does not match the message
+ * - `UnknownKeyError` if there is no key for a signature
+ * - `VerificationError` if the verifier could not tell if the signature is valid
+ */
+export async function verifySignatures<K extends VerifyingKey = VerifyingKey>(config: VerifyConfig<K>, response: ResponseLike, request?: RequestLike): Promise<VerifiedSignature<K>[]>;
+export async function verifySignatures<K extends VerifyingKey = VerifyingKey>(config: VerifyConfig<K>, request: RequestLike): Promise<VerifiedSignature<K>[]>;
+
+export async function verifySignatures<K extends VerifyingKey = VerifyingKey>(config: VerifyConfig<K>, message: RequestLike | ResponseLike, req?: RequestLike): Promise<VerifiedSignature<K>[]> {
+    const { verified, results } = await checkSignatures(config, message, req);
+    if (verified === false) {
+        throw new InvalidSignatureError('The signature does not match the message');
+    }
+    if (!verified) {
+        if (!results.length) {
+            throw new MissingSignatureError('The message has no signatures');
+        }
+        if (results.some(({ key }) => !key)) {
+            throw new UnknownKeyError('Unknown key');
+        }
+        throw new VerificationError('The verifier could not check the signature');
+    }
+    return results.flatMap(({ verified: isVerified, label, params, input: [components], key }) => {
+        if (isVerified !== true || !key) {
+            return [];
+        }
+        return [{
+            label,
+            key,
+            alg: key.verify.alg ?? (key.algs?.length === 1 ? key.algs[0] : undefined),
+            params,
+            components: components.map(([name, componentParams]) => ({
+                // a name that is not quoted is a `Token`
+                name: String(name).toLowerCase(),
+                params: Object.fromEntries(normaliseParams(componentParams)),
+                // `createSignatureBase()` ignores this identifier, so nothing was verified for it
+            })).filter(({ name }) => name !== '@signature-params'),
+        }];
+    });
 }

@@ -52,7 +52,7 @@ The library exposes two specification implementations via named exports: `httpbi
 - `src/types/index.ts` — Shared interfaces: `Request`, `Response`, `SigningKey`, `VerifyingKey`, `SignConfig`, `VerifyConfig`, `ComponentParser`. The `SigningKey`/`VerifyingKey` interfaces are the extension points for custom crypto.
 - `src/algorithm/index.ts` — Built-in Node.js crypto signers/verifiers via `createSigner()` and `createVerifier()`. Supports HMAC-SHA256, RSA-PSS-SHA512, RSA-v1.5-SHA256, RSA-v1.5-SHA1 (legacy, for cavage compatibility), ECDSA-P256-SHA256, ECDSA-P384-SHA384, and Ed25519.
 - `src/structured-header.ts` — Wrappers around the `structured-headers` package (RFC 8941) for parsing/serializing Dictionary, List, and Item types. Includes `quoteString()` which normalizes component name strings into valid structured field format.
-- `src/errors/` — Typed error classes for signature verification failures (`ExpiredError`, `MalformedSignatureError`, `UnacceptableSignatureError`, `UnknownKeyError`, `UnsupportedAlgorithmError`, `VerificationError`).
+- `src/errors/` — Typed error classes for signature verification failures (`ExpiredError`, `InvalidSignatureError`, `MissingSignatureError`, `MalformedSignatureError`, `UnacceptableSignatureError`, `UnknownKeyError`, `UnsupportedAlgorithmError`, `VerificationError`).
 
 **Key design pattern:** The crypto layer is fully pluggable. `createSigner()`/`createVerifier()` are convenience helpers using Node.js `crypto`, but consumers can provide any object conforming to `SigningKey`/`VerifyingKey` (e.g., SubtleCrypto, KMS services).
 

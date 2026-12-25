@@ -46,7 +46,7 @@ export type Verifier = ((data: Uint8Array<ArrayBuffer>, signature: Uint8Array<Ar
      */
     alg?: Algorithm;
 };
-export type VerifierFinder = (parameters: SignatureParameters) => Promise<VerifyingKey | null>;
+export type VerifierFinder<K extends VerifyingKey = VerifyingKey> = (parameters: SignatureParameters) => Promise<K | null>;
 
 export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | string;
 
@@ -179,8 +179,8 @@ export interface SignConfig extends CommonConfig {
 /**
  * Options when verifying signatures
  */
-export interface VerifyConfig extends CommonConfig {
-    keyLookup: VerifierFinder;
+export interface VerifyConfig<K extends VerifyingKey = VerifyingKey> extends CommonConfig {
+    keyLookup: VerifierFinder<K>;
     /**
      * A date that the signature can't have been marked as `created` after
      * Default: Date.now() + tolerance
@@ -228,7 +228,11 @@ export interface VerifyConfig extends CommonConfig {
     requiredFields?: string[];
     /**
      * Verify every signature in the request. By default, only 1 signature will need to be valid
-     * for the verification to pass. Only `httpbis.verifyMessage()` uses this option.
+     * for the verification to pass. Only the `httpbis` functions use this option.
+     *
+     * This does not detect a signature that was removed from the message, because the others are still
+     * valid. If you expect more than one signature, use `httpbis.verifySignatures()` and check that the
+     * result has a signature from every key that you expect.
      *
      * With `httpbis.verifyMessage()`, if verification does not pass, the order of the signatures
      * does not change the outcome: it throws the error of the first unacceptable signature (with
@@ -238,6 +242,43 @@ export interface VerifyConfig extends CommonConfig {
      * Default: false
      */
     all?: boolean;
+}
+
+/**
+ * A signature that `httpbis.verifySignatures()` verified
+ */
+export interface VerifiedSignature<K extends VerifyingKey = VerifyingKey> {
+    /**
+     * The name of the signature in the `Signature` and `Signature-Input` headers. The name is not signed,
+     * so anyone can change it
+     */
+    label: string;
+    /**
+     * The key that verified the signature, as `keyLookup` returned it
+     */
+    key: K;
+    /**
+     * The algorithm according to the key: the algorithm of the verifier, or the only one in `algs`. It is
+     * `undefined` if the key doesn't tell. `params.alg` is only what the signature says
+     */
+    alg?: Algorithm;
+    /**
+     * The signature parameters, as `keyLookup` received them
+     */
+    params: SignatureParameters;
+    /**
+     * The components that the signature covers
+     */
+    components: {
+        /**
+         * The name in lowercase, for example `@method` or `content-digest`
+         */
+        name: string;
+        /**
+         * The component parameters, for example `{ req: true }`
+         */
+        params: Record<string, string | number | boolean>;
+    }[];
 }
 
 export function isRequest(obj: Request | Response): obj is Request {
