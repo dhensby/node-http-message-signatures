@@ -179,7 +179,8 @@ export interface VerifyConfig extends CommonConfig {
      * With `httpbis.verifyMessage()`, a field can have component parameters, and they must match the
      * signature. `content-digest` is the whole field of the message being verified: a signature that
      * only covers `content-digest;req` (the digest of the request) or `content-digest;key="sha-256"`
-     * (one member of the field) does not satisfy it. To require those, include the parameters, for
+     * (one member of the field) or `content-digest;sf` (the parsed value, which ignores repeated keys)
+     * does not satisfy it. To require those, include the parameters, for
      * example `content-digest;req`. When verifying a response, `req` can be left out for components
      * that only a request has, such as `@method`.
      * Default: []

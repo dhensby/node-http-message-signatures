@@ -71,13 +71,21 @@ describe('httpbis covered components', () => {
             const error = await rejection(verifyRequest(['content-digest'], ['content-digest;sf']));
             expect(error).to.be.instanceOf(UnacceptableSignatureError);
         });
+        it('does not accept the parsed value of a field for the whole field', async () => {
+            // the added member is dropped when the field is parsed, so the signature itself is still valid
+            const headers = { 'content-digest': `${digest('tampered')}, ${digest('request')}` };
+            expect(await verifyRequest(['content-digest;sf'], [], headers)).to.equal(true);
+            const error = await rejection(verifyRequest(['content-digest;sf'], ['content-digest'], headers));
+            expect(error).to.be.instanceOf(UnacceptableSignatureError);
+        });
         const accepted: [string, string][] = [
             ['content-digest', 'content-digest'],
             ['content-digest', 'Content-Digest'],
-            ['content-digest;sf', 'content-digest'],
+            ['content-digest;sf', 'content-digest;sf'],
+            ['content-digest;sf;key="sha-256"', 'content-digest;key="sha-256"'],
             ['content-digest;bs', 'content-digest'],
             ['content-digest;req', 'content-digest;req'],
-            ['content-digest;req;sf', 'content-digest;req'],
+            ['content-digest;req;sf', 'content-digest;sf;req'],
             ['content-digest;key="sha-256";req', 'content-digest;req;key="sha-256"'],
             ['@status', '@status'],
             ['@method;req', '@method;req'],
