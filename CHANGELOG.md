@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0-alpha.3](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.2...v2.0.0-alpha.3) (2026-12-25)
+
+### Features
+
+* add signers and verifiers for Web Crypto keys ([4cff639](https://github.com/dhensby/node-http-message-signatures/commit/4cff639bf33892de448a5a967570a5954b3a9a7b))
+* **httpbis:** add verifySignatures() to find out what was verified ([c34d17d](https://github.com/dhensby/node-http-message-signatures/commit/c34d17d2c18dfb3f20153f8acdef21d78375e1dd))
+* sign and verify fetch Request, Response and Headers objects ([72cce1b](https://github.com/dhensby/node-http-message-signatures/commit/72cce1b56fc8893b4c30a8316a4a4d724990eaa8))
+
+### Bug Fixes
+
+* **httpbis:** reject an empty result from a component parser ([ca972ee](https://github.com/dhensby/node-http-message-signatures/commit/ca972eebe0829bc85b8ea8d64c740ace66829ee8))
+
 ## [2.0.0-alpha.2](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.1...v2.0.0-alpha.2) (2026-12-25)
 
 ### Bug Fixes
