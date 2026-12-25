@@ -10,7 +10,7 @@
     "lint:fix": "npm run lint --silent -- --fix",
     "prepare": "npm run build",
     "preversion": "npm run lint",
-    "test": "mocha -r ts-node/register -r test/bootstrap.ts test/**/*.ts",
+    "test": "mocha -r ts-node/register -r test/bootstrap.ts \"test/**/*.ts\"",
     "test:coverage": "nyc --reporter=cobertura --reporter=text-summary npm run test"
   },
   "repository": {
