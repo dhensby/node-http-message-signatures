@@ -13,6 +13,8 @@ describe('key types', () => {
         'rsa-pss': generateKeyPairSync('rsa-pss' as 'rsa', { modulusLength: 2048 }),
         'P-256': generateKeyPairSync('ec', { namedCurve: 'P-256' }),
         'P-384': generateKeyPairSync('ec', { namedCurve: 'P-384' }),
+        'P-521': generateKeyPairSync('ec', { namedCurve: 'P-521' }),
+        'secp256k1': generateKeyPairSync('ec', { namedCurve: 'secp256k1' }),
         'dsa': generateKeyPairSync('dsa', { modulusLength: 2048, divisorLength: 256 }),
         'ed25519': generateKeyPairSync('ed25519'),
         'ed448': generateKeyPairSync('ed448'),
@@ -21,8 +23,8 @@ describe('key types', () => {
         'rsa-pss-sha512': ['rsa', 'rsa-pss'],
         'rsa-v1_5-sha256': ['rsa'],
         'rsa-v1_5-sha1': ['rsa'],
-        'ecdsa-p256-sha256': ['P-256', 'P-384'],
-        'ecdsa-p384-sha384': ['P-256', 'P-384'],
+        'ecdsa-p256-sha256': ['P-256'],
+        'ecdsa-p384-sha384': ['P-384'],
         'ed25519': ['ed25519'],
     };
     const data = Buffer.from('some random data');
@@ -63,6 +65,12 @@ describe('key types', () => {
                 expect(error).to.be.an.instanceOf(Error);
             });
         });
+    });
+    it('names the curves in the error', () => {
+        expect(() => createSigner(keys['P-384'].privateKey, 'ecdsa-p256-sha256'))
+            .to.throw('The key for ecdsa-p256-sha256 must be on the P-256 curve, but it is on secp384r1');
+        expect(() => createVerifier(keys.secp256k1.publicKey, 'ecdsa-p384-sha384'))
+            .to.throw('The key for ecdsa-p384-sha384 must be on the P-384 curve, but it is on secp256k1');
     });
     it('checks the type of a Web Crypto key', async () => {
         const { privateKey, publicKey } = await (webcrypto as unknown as { subtle: { generateKey(...args: unknown[]): Promise<KeyPair> } })

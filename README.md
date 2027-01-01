@@ -175,8 +175,8 @@ This will output the following object (note the new `Signature` and `Signature-I
 ### Key types
 
 `createSigner()` and `createVerifier()` throw an error if the key is not of the right type for the algorithm, for example
-an RSA key with `ed25519`. `rsa-pss-sha512` accepts both `rsa` and `rsa-pss` keys. The curve of an ECDSA key is not
-checked, so make sure that you use a P-256 key with `ecdsa-p256-sha256` and a P-384 key with `ecdsa-p384-sha384`.
+an RSA key with `ed25519`. `rsa-pss-sha512` accepts both `rsa` and `rsa-pss` keys. An ECDSA key must be on the
+curve that the algorithm names: P-256 for `ecdsa-p256-sha256` and P-384 for `ecdsa-p384-sha384`.
 
 ### Post-quantum signatures (ML-DSA)
 
