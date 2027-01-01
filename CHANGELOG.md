@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.0](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.6...v1.2.0) (2027-01-01)
+
+### Features
+
+* support ML-DSA signatures ([53f5ad5](https://github.com/dhensby/node-http-message-signatures/commit/53f5ad57869361f37dd50050024d5f6e3a6f6f80)), closes [#317](https://github.com/dhensby/node-http-message-signatures/issues/317)
+
+### Bug Fixes
+
+* reject keys of the wrong type for the algorithm ([fcb9519](https://github.com/dhensby/node-http-message-signatures/commit/fcb9519f1513127c707bd6cfb8fee7518c1e0351))
+
 ## [1.1.6](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.5...v1.1.6) (2026-12-25)
 
 ### Bug Fixes
