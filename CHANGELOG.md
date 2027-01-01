@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1](https://github.com/dhensby/node-http-message-signatures/compare/v1.2.0...v1.2.1) (2027-01-01)
+
+### Bug Fixes
+
+* reject public and private keys as hmac-sha256 secrets ([24a2c95](https://github.com/dhensby/node-http-message-signatures/commit/24a2c95e520a9b1126b72b304f4dfffeb5b9423d))
+
 ## [1.2.0](https://github.com/dhensby/node-http-message-signatures/compare/v1.1.6...v1.2.0) (2027-01-01)
 
 ### Features
