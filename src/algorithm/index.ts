@@ -1,6 +1,8 @@
 import {
     BinaryLike,
     createHmac,
+    createPrivateKey,
+    createPublicKey,
     createSign,
     createVerify,
     KeyLike,
@@ -23,6 +25,36 @@ import { UnknownAlgorithmError } from '../errors';
  * Node.js signs with the longest salt that fits the key unless it is told otherwise.
  */
 const RSA_PSS_SHA512_SALT_LENGTH = 64;
+
+/**
+ * Load a key for one of the ML-DSA algorithms.
+ *
+ * Node.js picks the algorithm from the key, so the key must be checked against `alg`. Otherwise the
+ * signature could be made with a different algorithm from the one it claims.
+ */
+function loadMlDsaKey(input: unknown, alg: Algorithm, load: (key: never) => KeyObject): KeyObject {
+    // `{ key: KeyObject }` is a valid input to sign() and verify(), but not to the functions that load keys
+    const inner = (input as { key?: unknown } | null)?.key;
+    const loaded = [input, inner].find((value) => value instanceof KeyObject) as KeyObject | undefined;
+    let key: KeyObject;
+    try {
+        key = loaded ?? load(input as never);
+    } catch (e) {
+        throw Object.assign(
+            new Error(`Unable to load the ${alg} key. ML-DSA needs Node.js 24.6 or later: ${(e as Error).message}`),
+            { cause: e },
+        );
+    }
+    const type = key.asymmetricKeyType as string | undefined;
+    if (!type && key.type !== 'secret') {
+        // Node.js 22 can load an ML-DSA key, but it does not know the type and can't use the key
+        throw new Error(`The key type is not supported by this version of Node.js. ${alg} needs Node.js 24.6 or later`);
+    }
+    if (type !== alg) {
+        throw new Error(`The key for ${alg} must be an ${alg} key, but it is ${type ?? key.type}`);
+    }
+    return key;
+}
 
 /**
  * A helper method for easier consumption of the library.
@@ -74,6 +106,13 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
             signer.sign = async (data: Buffer) => sign(null, data, key as KeyLike);
             // signer.sign = async (data: Buffer) => createSign('ed25519').update(data).sign(key as KeyLike);
             break;
+        case 'ml-dsa-44':
+        case 'ml-dsa-65':
+        case 'ml-dsa-87': {
+            const privateKey = loadMlDsaKey(key, alg, createPrivateKey);
+            signer.sign = async (data: Buffer) => sign(null, data, privateKey);
+            break;
+        }
         default:
             throw new UnknownAlgorithmError(`Unsupported signing algorithm ${alg}`);
     }
@@ -139,6 +178,13 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
         case 'ed25519':
             verifier = async (data: Buffer, signature: Buffer) => verify(null, data, key as KeyLike, signature) as unknown as boolean;
             break;
+        case 'ml-dsa-44':
+        case 'ml-dsa-65':
+        case 'ml-dsa-87': {
+            const publicKey = loadMlDsaKey(key, alg, createPublicKey);
+            verifier = async (data: Buffer, signature: Buffer) => verify(null, data, publicKey, signature) as unknown as boolean;
+            break;
+        }
         default:
             throw new UnknownAlgorithmError(`Unsupported signing algorithm ${alg}`);
     }

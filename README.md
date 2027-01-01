@@ -131,6 +131,27 @@ This will output the following object (note the new `Signature` and `Signature-I
 }
 ```
 
+### Post-quantum signatures (ML-DSA)
+
+`createSigner()` and `createVerifier()` support `ml-dsa-44`, `ml-dsa-65` and `ml-dsa-87`, as defined by
+[C2SP httpsig-pq](https://c2sp.org/httpsig-pq@v1.0.1). They need Node.js 24.6 or later, and throw an error on older
+versions.
+
+```js
+const { generateKeyPairSync } = require('node:crypto');
+const { createSigner, createVerifier } = require('http-message-signatures');
+
+const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-65');
+const key = createSigner(privateKey, 'ml-dsa-65', 'my-key-id');
+const verify = createVerifier(publicKey, 'ml-dsa-65');
+```
+
+- The key must be of the same type as the algorithm, otherwise an error is thrown.
+- Store the private key as its 32 byte seed, as Node.js does when it generates the key. The specification does not allow
+  keys that only have the expanded form, but this library does not detect them.
+- The signatures are large. In the `Signature` header they take about 3.2 KB (`ml-dsa-44`), 4.4 KB (`ml-dsa-65`) or
+  6.2 KB (`ml-dsa-87`), so check the header size limits of your servers and proxies.
+
 ### Signing with your own signer
 
 It's possible to provide your own signer (this is useful if you're using a secure enclave or key

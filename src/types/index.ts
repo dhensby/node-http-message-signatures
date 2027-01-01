@@ -18,7 +18,7 @@ export type Verifier = ((data: Buffer, signature: Buffer, parameters?: Signature
 };
 export type VerifierFinder = (parameters: SignatureParameters) => Promise<VerifyingKey | null>;
 
-export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | string;
+export type Algorithm = 'rsa-v1_5-sha256' | 'ecdsa-p256-sha256' | 'ecdsa-p384-sha384' | 'ed25519' | 'hmac-sha256' | 'rsa-pss-sha512' | 'ml-dsa-44' | 'ml-dsa-65' | 'ml-dsa-87' | string;
 
 export interface SigningKey {
     /**
