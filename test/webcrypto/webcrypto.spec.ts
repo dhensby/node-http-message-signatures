@@ -30,6 +30,14 @@ describe('Web Crypto', () => {
         },
     };
 
+    // decided by version, so that the tests fail, and are not skipped, if there is a problem with the keys
+    const [major, minor] = process.versions.node.split('.').map(Number);
+    if (major > 24 || (major === 24 && minor >= 7)) {
+        ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87'].forEach((name) => {
+            keys[name.toLowerCase()] = () => importPair(generateKeyPairSync(name.toLowerCase() as 'ed25519'), { name });
+        });
+    }
+
     Object.entries(keys).forEach(([alg, createKeys]) => {
         it(`signs and verifies ${alg} in the same way as Node.js crypto`, async () => {
             const { node, web } = await createKeys();

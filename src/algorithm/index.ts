@@ -56,6 +56,14 @@ const KEY_TYPES: Record<string, string[]> = {
 };
 
 /**
+ * The curves, by their name in Node.js and their usual name, that the ECDSA algorithms need
+ */
+const KEY_CURVES: Record<string, { namedCurve: string; name: string }> = {
+    'ecdsa-p256-sha256': { namedCurve: 'prime256v1', name: 'P-256' },
+    'ecdsa-p384-sha384': { namedCurve: 'secp384r1', name: 'P-384' },
+};
+
+/**
  * Get a `KeyObject` from any form of key that `sign()` and `verify()` accept
  */
 function loadKey(input: unknown, load: (key: never) => KeyObject): KeyObject {
@@ -73,7 +81,7 @@ function loadKey(input: unknown, load: (key: never) => KeyObject): KeyObject {
 }
 
 /**
- * Check that a key is of the right type for the algorithm.
+ * Check that a key is of the right type, and on the right curve, for the algorithm.
  *
  * Node.js picks the algorithm from the key, so without this check the signature could be made with a
  * different algorithm from the one it claims.
@@ -84,6 +92,13 @@ function assertKeyType(key: KeyObject, alg: Algorithm): void {
         // Node.js 22 can load an ML-DSA key, but it does not know the type and can't use the key
         const actual = type ?? (key.type === 'secret' ? 'secret' : 'of a type that this version of Node.js does not support');
         throw new Error(`The key for ${alg} must be of type ${KEY_TYPES[alg].join(' or ')}, but it is ${actual}`);
+    }
+    const curve = KEY_CURVES[alg];
+    if (curve) {
+        const { namedCurve } = (key as unknown as { asymmetricKeyDetails?: { namedCurve?: string } }).asymmetricKeyDetails ?? {};
+        if (namedCurve !== curve.namedCurve) {
+            throw new Error(`The key for ${alg} must be on the ${curve.name} curve, but it is on ${namedCurve ?? 'an unknown curve'}`);
+        }
     }
 }
 
