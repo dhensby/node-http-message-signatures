@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.0-alpha.6](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.5...v2.0.0-alpha.6) (2027-01-01)
+
+### ⚠ BREAKING CHANGES
+
+* createSigner() and createVerifier() throw an error if the
+key for ecdsa-p256-sha256 is not on the P-256 curve, or the key for
+ecdsa-p384-sha384 is not on the P-384 curve. cavage users who send
+ecdsa-sha256 with a key on another curve need their own signer and
+verifier, as shown in UPGRADING.md.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0124CbtmuxkNH42iU4bhgMCS
+
+### Features
+
+* support ML-DSA in the Web Crypto signers and verifiers ([444114f](https://github.com/dhensby/node-http-message-signatures/commit/444114f25a73733f4a354db41614e65f2cdeaee0))
+
+### Bug Fixes
+
+* require ECDSA keys to be on the curve that the algorithm names ([73d6d48](https://github.com/dhensby/node-http-message-signatures/commit/73d6d48f46a67326025a49f846563e433dafb2a6))
+
 ## [2.0.0-alpha.5](https://github.com/dhensby/node-http-message-signatures/compare/v2.0.0-alpha.4...v2.0.0-alpha.5) (2027-01-01)
 
 ### Features
