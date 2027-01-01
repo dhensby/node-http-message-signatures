@@ -128,10 +128,14 @@ describe('ml-dsa', () => {
                     expect(await httpbis.verifyMessage(config, request)).to.equal(true);
                     expect(await httpbis.verifyMessage(config, { ...request, method: 'DELETE' })).to.equal(false);
                 });
+                it('is not accepted for another algorithm', () => {
+                    expect(() => createSigner(privateKey, 'ed25519')).to.throw(`must be of type ed25519, but it is ${algorithm}`);
+                    expect(() => createVerifier(publicKey, 'ed25519')).to.throw(`must be of type ed25519, but it is ${algorithm}`);
+                });
                 it('throws if the key is for another algorithm', () => {
                     const other = getKeys(vectors[(index + 1) % vectors.length]);
                     const ed25519 = generateKeyPairSync('ed25519');
-                    const message = `The key for ${algorithm} must be an ${algorithm} key, but it is `;
+                    const message = `The key for ${algorithm} must be of type ${algorithm}, but it is `;
                     expect(() => createSigner(other.privateKey, algorithm)).to.throw(`${message}ml-dsa-`);
                     expect(() => createVerifier(other.publicKey, algorithm)).to.throw(`${message}ml-dsa-`);
                     expect(() => createSigner(ed25519.privateKey, algorithm)).to.throw(`${message}ed25519`);

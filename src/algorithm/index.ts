@@ -27,32 +27,82 @@ import { UnknownAlgorithmError } from '../errors';
 const RSA_PSS_SHA512_SALT_LENGTH = 64;
 
 /**
- * Load a key for one of the ML-DSA algorithms.
- *
- * Node.js picks the algorithm from the key, so the key must be checked against `alg`. Otherwise the
- * signature could be made with a different algorithm from the one it claims.
+ * The Node.js key types that each algorithm can use. `hmac-sha256` is not here because its key is a shared secret
  */
-function loadMlDsaKey(input: unknown, alg: Algorithm, load: (key: never) => KeyObject): KeyObject {
+const KEY_TYPES: Record<string, string[]> = {
+    'rsa-pss-sha512': ['rsa', 'rsa-pss'],
+    'rsa-v1_5-sha256': ['rsa'],
+    'rsa-v1_5-sha1': ['rsa'],
+    'ecdsa-p256-sha256': ['ec'],
+    'ecdsa-p384-sha384': ['ec'],
+    'ed25519': ['ed25519'],
+    'ml-dsa-44': ['ml-dsa-44'],
+    'ml-dsa-65': ['ml-dsa-65'],
+    'ml-dsa-87': ['ml-dsa-87'],
+};
+
+/**
+ * Get a `KeyObject` from any form of key that `sign()` and `verify()` accept
+ */
+function loadKey(input: unknown, load: (key: never) => KeyObject): KeyObject {
     // `{ key: KeyObject }` is a valid input to sign() and verify(), but not to the functions that load keys
-    const inner = (input as { key?: unknown } | null)?.key;
-    const loaded = [input, inner].find((value) => value instanceof KeyObject) as KeyObject | undefined;
+    for (const value of [input, (input as { key?: unknown } | null)?.key]) {
+        if (value instanceof KeyObject) {
+            return value;
+        }
+        // the same is true for a Web Crypto `CryptoKey`
+        if ((value as object | null | undefined)?.constructor?.name === 'CryptoKey') {
+            return KeyObject.from(value as never);
+        }
+    }
+    return load(input as never);
+}
+
+/**
+ * Check that a key is of the right type for the algorithm.
+ *
+ * Node.js picks the algorithm from the key, so without this check the signature could be made with a
+ * different algorithm from the one it claims.
+ */
+function assertKeyType(key: KeyObject, alg: Algorithm): void {
+    const type = key.asymmetricKeyType as string | undefined;
+    if (!type || !KEY_TYPES[alg].includes(type)) {
+        // Node.js 22 can load an ML-DSA key, but it does not know the type and can't use the key
+        const actual = type ?? (key.type === 'secret' ? 'secret' : 'of a type that this version of Node.js does not support');
+        throw new Error(`The key for ${alg} must be of type ${KEY_TYPES[alg].join(' or ')}, but it is ${actual}`);
+    }
+}
+
+/**
+ * Check the type of a key if it can be loaded. A key that can't be loaded is an error when it is used
+ */
+function checkKey(input: unknown, alg: Algorithm, load: (key: never) => KeyObject): void {
     let key: KeyObject;
     try {
-        key = loaded ?? load(input as never);
+        key = loadKey(input, load);
+    } catch {
+        return;
+    }
+    assertKeyType(key, alg);
+}
+
+/**
+ * Load a key for one of the ML-DSA algorithms, which need a recent version of Node.js
+ */
+function loadMlDsaKey(input: unknown, alg: Algorithm, load: (key: never) => KeyObject): KeyObject {
+    let key: KeyObject;
+    try {
+        key = loadKey(input, load);
     } catch (e) {
         throw Object.assign(
             new Error(`Unable to load the ${alg} key. ML-DSA needs Node.js 24.6 or later: ${(e as Error).message}`),
             { cause: e },
         );
     }
-    const type = key.asymmetricKeyType as string | undefined;
-    if (!type && key.type !== 'secret') {
-        // Node.js 22 can load an ML-DSA key, but it does not know the type and can't use the key
+    if (!key.asymmetricKeyType && key.type !== 'secret') {
         throw new Error(`The key type is not supported by this version of Node.js. ${alg} needs Node.js 24.6 or later`);
     }
-    if (type !== alg) {
-        throw new Error(`The key for ${alg} must be an ${alg} key, but it is ${type ?? key.type}`);
-    }
+    assertKeyType(key, alg);
     return key;
 }
 
@@ -71,6 +121,7 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
             signer.sign = async (data: Buffer) => createHmac('sha256', key as BinaryLike).update(data).digest();
             break;
         case 'rsa-pss-sha512':
+            checkKey(key, alg, createPrivateKey);
             signer.sign = async (data: Buffer) => createSign('sha512').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PSS_PADDING,
@@ -78,12 +129,14 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
             } as SignPrivateKeyInput);
             break;
         case 'rsa-v1_5-sha256':
+            checkKey(key, alg, createPrivateKey);
             signer.sign = async (data: Buffer) => createSign('sha256').update(data).sign({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as SignPrivateKeyInput);
             break;
         case 'rsa-v1_5-sha1':
+            checkKey(key, alg, createPrivateKey);
             // this is legacy for cavage
             signer.sign = async (data: Buffer) => createSign('sha1').update(data).sign({
                 key,
@@ -91,18 +144,21 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
             } as SignPrivateKeyInput);
             break;
         case 'ecdsa-p256-sha256':
+            checkKey(key, alg, createPrivateKey);
             signer.sign = async (data: Buffer) => createSign('sha256').update(data).sign({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }); 
             break;
         case 'ecdsa-p384-sha384':
+            checkKey(key, alg, createPrivateKey);
             signer.sign = async (data: Buffer) => createSign('sha384').update(data).sign({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             });
             break;
         case 'ed25519':
+            checkKey(key, alg, createPrivateKey);
             signer.sign = async (data: Buffer) => sign(null, data, key as KeyLike);
             // signer.sign = async (data: Buffer) => createSign('ed25519').update(data).sign(key as KeyLike);
             break;
@@ -144,6 +200,7 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
             }
             break;
         case 'rsa-pss-sha512':
+            checkKey(key, alg, createPublicKey);
             // No salt length is set, so Node.js detects it from the signature. Releases up to 1.1.2 signed
             // with the longest salt that fits the key, and those signatures must continue to verify.
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha512').update(data).verify({
@@ -152,30 +209,35 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
             } as VerifyPublicKeyInput, signature);
             break;
         case 'rsa-v1_5-sha1':
+            checkKey(key, alg, createPublicKey);
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha1').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as VerifyPublicKeyInput, signature);
             break;
         case 'rsa-v1_5-sha256':
+            checkKey(key, alg, createPublicKey);
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha256').update(data).verify({
                 key,
                 padding: RSA_PKCS1_PADDING,
             } as VerifyPublicKeyInput, signature);
             break;
         case 'ecdsa-p256-sha256':
+            checkKey(key, alg, createPublicKey);
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha256').update(data).verify({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }, signature);
             break;
         case 'ecdsa-p384-sha384':
+            checkKey(key, alg, createPublicKey);
             verifier = async (data: Buffer, signature: Buffer) => createVerify('sha384').update(data).verify({
                 key: key as KeyObject,
                 dsaEncoding: 'ieee-p1363',
             }, signature);
             break;
         case 'ed25519':
+            checkKey(key, alg, createPublicKey);
             verifier = async (data: Buffer, signature: Buffer) => verify(null, data, key as KeyLike, signature) as unknown as boolean;
             break;
         case 'ml-dsa-44':

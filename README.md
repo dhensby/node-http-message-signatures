@@ -131,6 +131,12 @@ This will output the following object (note the new `Signature` and `Signature-I
 }
 ```
 
+### Key types
+
+`createSigner()` and `createVerifier()` throw an error if the key is not of the right type for the algorithm, for example
+an RSA key with `ed25519`. `rsa-pss-sha512` accepts both `rsa` and `rsa-pss` keys. The curve of an ECDSA key is not
+checked, so make sure that you use a P-256 key with `ecdsa-p256-sha256` and a P-384 key with `ecdsa-p384-sha384`.
+
 ### Post-quantum signatures (ML-DSA)
 
 `createSigner()` and `createVerifier()` support `ml-dsa-44`, `ml-dsa-65` and `ml-dsa-87`, as defined by
@@ -146,7 +152,6 @@ const key = createSigner(privateKey, 'ml-dsa-65', 'my-key-id');
 const verify = createVerifier(publicKey, 'ml-dsa-65');
 ```
 
-- The key must be of the same type as the algorithm, otherwise an error is thrown.
 - Store the private key as its 32 byte seed, as Node.js does when it generates the key. The specification does not allow
   keys that only have the expanded form, but this library does not detect them.
 - The signatures are large. In the `Signature` header they take about 3.2 KB (`ml-dsa-44`), 4.4 KB (`ml-dsa-65`) or
