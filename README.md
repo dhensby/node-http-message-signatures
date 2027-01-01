@@ -108,6 +108,7 @@ const verified = await httpbis.verifyMessage({
 ```
 
 They support Ed25519, ECDSA (P-256 and P-384), RSA-PSS with SHA-512, RSASSA-PKCS1-v1_5 with SHA-256 and HMAC with SHA-256.
+They also support ML-DSA-44, ML-DSA-65 and ML-DSA-87 if the runtime's Web Crypto does, as it does in Node.js 24.7 or later.
 Node.js 16 and 18 have no global `crypto`, so pass `webcrypto.subtle` from `node:crypto` as the `subtle` option.
 
 `createWebCryptoVerifier()` accepts `rsa-pss-sha512` signatures only if they have the 64 byte salt that RFC 9421 requires.

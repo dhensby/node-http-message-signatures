@@ -40,6 +40,13 @@ function getAlgorithm(key: WebCryptoKey): WebCryptoAlgorithm {
     switch ([name, namedCurve ?? hash?.name].filter(Boolean).join(' ')) {
         case 'Ed25519':
             return { alg: 'ed25519', params: { name } };
+        // no context is set, as C2SP httpsig-pq requires
+        case 'ML-DSA-44':
+            return { alg: 'ml-dsa-44', params: { name } };
+        case 'ML-DSA-65':
+            return { alg: 'ml-dsa-65', params: { name } };
+        case 'ML-DSA-87':
+            return { alg: 'ml-dsa-87', params: { name } };
         case 'ECDSA P-256':
             return { alg: 'ecdsa-p256-sha256', params: { name, hash: 'SHA-256' } };
         case 'ECDSA P-384':
