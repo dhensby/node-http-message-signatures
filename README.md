@@ -223,6 +223,9 @@ const { httpbis: { verifyMessage }, createVerifier } = require('http-message-sig
 })().catch(console.error);
 ```
 
+Choose the algorithm yourself when you call `createVerifier()`, for example by storing it with the key. Do not take it from
+the signature (`params.alg`), because whoever made the signature controls that value.
+
 `httpbis.verifyMessage()` resolves to `true` if the signatures are valid and `false` if they are not. It resolves to
 `null` if the result can't be determined, for example when the message has no signatures or no key is found. It throws
 an error if a signature is not acceptable, for example because it has expired or is malformed.
