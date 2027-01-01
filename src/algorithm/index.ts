@@ -107,6 +107,28 @@ function loadMlDsaKey(input: unknown, alg: Algorithm, load: (key: never) => KeyO
 }
 
 /**
+ * Check that a shared secret is not a public or private key.
+ *
+ * A public key is not a secret. If it was used as one, anyone who has it could make a valid signature.
+ */
+function assertSharedSecret(key: unknown): void {
+    let isSecret = false;
+    if (key instanceof KeyObject) {
+        isSecret = key.type === 'secret';
+    } else {
+        try {
+            // this can load every form of public and private key that the other algorithms can use
+            createPublicKey(key as never);
+        } catch {
+            isSecret = true;
+        }
+    }
+    if (!isSecret) {
+        throw new Error('The key for hmac-sha256 must be a shared secret, but it is a public or private key');
+    }
+}
+
+/**
  * A helper method for easier consumption of the library.
  *
  * Consumers of the library can use this function to create a signer "out of the box" using a PEM
@@ -118,6 +140,7 @@ export function createSigner(key: BinaryLike | KeyLike | SignKeyObjectInput | Si
     const signer = { alg } as SigningKey;
     switch (alg) {
         case 'hmac-sha256':
+            assertSharedSecret(key);
             signer.sign = async (data: Buffer) => createHmac('sha256', key as BinaryLike).update(data).digest();
             break;
         case 'rsa-pss-sha512':
@@ -194,6 +217,7 @@ export function createVerifier(key: BinaryLike | KeyLike | VerifyKeyObjectInput 
     let verifier;
     switch (alg) {
         case 'hmac-sha256':
+            assertSharedSecret(key);
             verifier = async (data: Buffer, signature: Buffer) => {
                 const expected = createHmac('sha256', key as BinaryLike).update(data).digest();
                 return signature.length === expected.length && timingSafeEqual(signature, expected);
